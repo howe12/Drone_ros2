@@ -73,6 +73,18 @@ Drone_ros2/                      # ← 仓库根目录（下文命令都在这�
 └── logs/                        # 运行日志（git 忽略）
 ```
 
+## Web 平台（可选）
+
+把仿真画面、实时遥测、任务梯度、环境模型放进一个网页：
+
+```bash
+source /opt/ros/humble/setup.bash && source ros2_ws/install/setup.bash
+DISPLAY=:0 python3 platform/app.py --port 8091     # 浏览器打开 http://127.0.0.1:8091/
+```
+
+支持无头仿真（服务器部署，补丁 0021）+ 网页遥控（`drone_sim/web_teleop`）。
+详见 [docs/PLATFORM_APP.md](docs/PLATFORM_APP.md)。
+
 ## 数据链路
 
 ```

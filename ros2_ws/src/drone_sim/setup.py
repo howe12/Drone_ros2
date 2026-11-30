@@ -39,6 +39,7 @@ setup(
             'swarm_agent = drone_sim.swarm_agent:main',
             'planner_reactive = drone_sim.planner_reactive:main',
             'safety_supervisor = drone_sim.safety_supervisor:main',
+            'web_teleop = drone_sim.web_teleop:main',
         ],
     },
 )

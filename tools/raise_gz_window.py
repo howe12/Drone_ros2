@@ -90,8 +90,11 @@ def main():
         time.sleep(0.3)
     wid, name, w, h = find_gz(d) or (wid, name, w, h)
 
+    # 注意: 窗口 id **一定要打印**（--quiet 只抑制标题等附加信息）。
+    # 曾经写成 `if not args.quiet: print(wid)`，导致调用方拿到空字符串、
+    # 以为"没有窗口"，推流与录屏全部静默失效。
+    print(f'{wid} {w}x{h}')
     if not args.quiet:
-        print(f'{wid} {w}x{h}')
         print(f'窗口标题: {name[:80]}', file=sys.stderr)
     return 0
 

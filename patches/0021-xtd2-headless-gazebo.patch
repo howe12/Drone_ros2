@@ -1,0 +1,20 @@
+diff --git a/xtd2_launch/xtd2_launch/utils/gazebo_launch.py b/xtd2_launch/xtd2_launch/utils/gazebo_launch.py
+index 7434672..26465bf 100644
+--- a/xtd2_launch/xtd2_launch/utils/gazebo_launch.py
++++ b/xtd2_launch/xtd2_launch/utils/gazebo_launch.py
+@@ -25,7 +25,14 @@ def main():
+ 
+     args, unknown = parser.parse_known_args()
+ 
+-    gazebo_cmd = f'GZ_SIM_RESOURCE_PATH={args.model_store} gz sim -r {args.world}.sdf'
++    # 无头模式: 设置 DRONE_HEADLESS=1（或 GZ_HEADLESS=1）时用 `-s` 只跑物理与传感器,
++    # 不启动 Gazebo GUI —— 便于在无桌面的服务器上运行, 画面由网页端渲染/推流。
++    import os as _os
++    _headless = _os.environ.get('DRONE_HEADLESS', _os.environ.get('GZ_HEADLESS', '0')) not in ('0', '', 'false', 'False')
++    _extra = ' -s' if _headless else ''
++    gazebo_cmd = f'GZ_SIM_RESOURCE_PATH={args.model_store} gz sim{_extra} -r {args.world}.sdf'
++    if _headless:
++        print('[gazebo_launch] 无头模式: gz sim -s（不启动 GUI）', flush=True)
+ 
+     _handle = subprocess.Popen(['bash', '-c', gazebo_cmd])
+ 

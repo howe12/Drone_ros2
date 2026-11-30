@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drone_ros2 仿真平台</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Drone_ros2 <span>仿真平台</span></div>
+  <div class="hdr-right">
+    <span id="conn" class="pill pill-off">未连接</span>
+    <span id="ns" class="pill">-</span>
+    <span id="hz" class="pill">0 Hz</span>
+    <span id="stream" class="pill">流 - fps</span>
+  </div>
+</header>
+
+<main>
+  <!-- 左上：仿真画面 -->
+  <section class="card view">
+    <div class="card-hd">
+      <h2>仿真画面</h2>
+      <div class="tabs">
+        <button class="tab active" data-src="/stream/gz">Gazebo 窗口</button>
+        <button class="tab" data-src="/stream/cam?topic=/x500_mono_cam_0/camera/image_raw">机载相机</button>
+        <button class="tab" id="btn-shot">截图</button>
+        <select id="sel-world" class="tab" title="选择世界"></select>
+        <button class="tab" id="btn-sim">启动世界</button>
+        <button class="tab danger" id="btn-sim-stop">停</button>
+      </div>
+    </div>
+    <div class="stage">
+      <img id="feed" alt="仿真画面（未启动仿真时为空）">
+      <div id="feed-hint" class="hint">
+        没有画面？先启动一个场景（下方任务区），或运行<br>
+        <code>bash scripts/run_simulation.sh xtd2 gz_x500 indoor_hall</code>
+      </div>
+    </div>
+  </section>
+
+  <!-- 右上：3D 数据视图 -->
+  <section class="card view3d">
+    <div class="card-hd">
+      <h2>三维数据视图 <small>Three.js · 位姿/轨迹</small></h2>
+      <div class="tabs">
+        <button class="tab active" id="btn-follow">跟随</button>
+        <button class="tab" id="btn-reset">复位</button>
+      </div>
+    </div>
+    <div id="three" class="stage3d"></div>
+    <div class="legend">
+      <span><i class="dot dot-drone"></i>无人机</span>
+      <span><i class="dot dot-trail"></i>轨迹</span>
+      <span><i class="dot dot-goal"></i>目标</span>
+      <span class="muted">拖拽旋转 / 滚轮缩放</span>
+    </div>
+  </section>
+
+  <!-- 左下：任务梯度 -->
+  <section class="card tasks">
+    <div class="card-hd">
+      <h2>任务梯度</h2>
+      <div class="tabs" id="tiers"></div>
+      <button class="tab danger" id="btn-stop">停止任务</button>
+    </div>
+    <div id="task-list" class="task-list"></div>
+    <div class="jobbar">
+      <span id="job-state" class="pill pill-off">空闲</span>
+      <pre id="job-log" class="log"></pre>
+    </div>
+  </section>
+
+  <!-- 右下：遥测 + 环境 -->
+  <section class="card side">
+    <div class="card-hd"><h2>实时参数</h2></div>
+    <div class="kv" id="kv">
+      <div><b>状态</b><span id="v-armed">-</span></div>
+      <div><b>模式</b><span id="v-nav">-</span></div>
+      <div><b>高度</b><span id="v-alt">-</span></div>
+      <div><b>水平速度</b><span id="v-vxy">-</span></div>
+      <div><b>垂直速度</b><span id="v-vz">-</span></div>
+      <div><b>姿态 R/P/Y</b><span id="v-att">-</span></div>
+      <div><b>EKF 有效</b><span id="v-ekf">-</span></div>
+      <div><b>位置</b><span id="v-pos">-</span></div>
+    </div>
+    <div class="card-hd"><h2>环境与模型</h2></div>
+    <div class="env">
+      <div class="env-row"><b>可用世界</b><span id="v-worlds">-</span></div>
+      <div id="world-list" class="chips"></div>
+      <div class="env-row"><b>本地模型</b><span id="v-models">-</span></div>
+      <div class="env-row"><b>Fuel 缓存</b><span id="v-fuel">-</span></div>
+      <p class="muted small">点世界名可复制启动命令；新增模型放进
+        <code>third_party/XTDrone2/xtd2_gz_sim/models/</code>（见 docs/ENVIRONMENTS.md）。</p>
+    </div>
+  </section>
+</main>
+
+<script src="/static/vendor/three.min.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
