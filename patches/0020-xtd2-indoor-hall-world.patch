@@ -1,9 +1,9 @@
 diff --git a/xtd2_gz_sim/worlds/indoor_hall.sdf b/xtd2_gz_sim/worlds/indoor_hall.sdf
 new file mode 100644
-index 0000000..1a444ab
+index 0000000..c7759c4
 --- /dev/null
 +++ b/xtd2_gz_sim/worlds/indoor_hall.sdf
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,297 @@
 +<sdf version="1.9">
 +  <world name="indoor_hall">
 +    <physics type="ode">
@@ -42,14 +42,6 @@ index 0000000..1a444ab
 +        </camera_clip>
 +      </plugin>
 +      <!-- Plugins that add functionality to the scene -->
-+      <plugin filename="EntityContextMenuPlugin" name="Entity context menu">
-+        <gz-gui>
-+          <property key="state" type="string">floating</property>
-+          <property key="width" type="double">5</property>
-+          <property key="height" type="double">5</property>
-+          <property key="showTitleBar" type="bool">false</property>
-+        </gz-gui>
-+      </plugin>
 +      <plugin filename="GzSceneManager" name="Scene Manager">
 +        <gz-gui>
 +          <property key="resizable" type="bool">false</property>
@@ -158,7 +150,6 @@ index 0000000..1a444ab
 +        <real_time_factor>1</real_time_factor>
 +        <iterations>1</iterations>
 +      </plugin>
-+      <plugin name="Entity tree" filename="EntityTree"/>
 +    </gui>
 +    <gravity>0 0 -9.8</gravity>
 +    <scene>

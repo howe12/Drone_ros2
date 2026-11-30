@@ -582,10 +582,10 @@ CAM = {'yaw': 0.0, 'pitch': 26.0, 'dist': 16.0,
 
 # 距离按"室内 20×20 m"标定：太远会跑到墙外，看到的是墙背面
 CAM_PRESETS = {
-    'top':   dict(yaw=0, pitch=80, dist=14),
-    'side':  dict(yaw=90, pitch=18, dist=9),
-    'front': dict(yaw=0, pitch=16, dist=9),
-    'reset': dict(yaw=0, pitch=24, dist=11),
+    'top':   dict(yaw=0, pitch=78, dist=10),
+    'side':  dict(yaw=90, pitch=15, dist=5),
+    'front': dict(yaw=0, pitch=14, dist=5),
+    'reset': dict(yaw=0, pitch=22, dist=6),
 }
 
 
@@ -632,10 +632,12 @@ async def api_camera(request):
         CAM['pitch'] = max(-85.0, min(85.0, CAM['pitch'] + float(d.get('dpitch', 0))))
         CAM['dist'] = max(2.0, min(80.0, CAM['dist'] * float(d.get('dscale', 1.0))))
     fx, fy, fz = CAM['focus']
-    ok, out = await _gz_camera(['orbit', '--yaw', str(CAM['yaw']),
-                                '--pitch', str(CAM['pitch']),
-                                '--dist', str(CAM['dist']),
-                                '--focus', f'{fx},{fy},{fz}'])
+    # 注意：用 --opt=value 形式。焦点/角度可能是负数（如 -0.05），
+    # 空格分隔的话 argparse 会把它当成另一个选项，报 "expected one argument"。
+    ok, out = await _gz_camera(['orbit', f'--yaw={CAM["yaw"]}',
+                                f'--pitch={CAM["pitch"]}',
+                                f'--dist={CAM["dist"]}',
+                                f'--focus={fx},{fy},{fz}'])
     return web.json_response({'ok': ok, 'msg': out, 'cam': CAM})
 
 

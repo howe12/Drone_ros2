@@ -29,7 +29,8 @@ const f2 = (v, n = 2) => (v === undefined || v === null || Number.isNaN(v))
 
 let followDrone = true;
 let simState = { alive: false };
-let lockDrone = true;              // 锁定机体：焦点始终跟着无人机（否则容易把飞机转出画面）
+let lockDrone = true;
+let autoCentered = false;   // 是否已经自动把镜头对到机体过一次              // 锁定机体：焦点始终跟着无人机（否则容易把飞机转出画面）
 let lastTele = null;
 let currentTier = null;
 let lastTrajLen = 0;
@@ -74,18 +75,21 @@ function bindFeed() {
   };
 
   feedEl.addEventListener('dragstart', (e) => e.preventDefault());
+  // 直接拖图片时也走同一套逻辑（stage 上的监听已经能冒泡上来，这里再加一层兜底）
+  feedEl.style.touchAction = 'none';
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     drag = true; lastX = e.clientX; lastY = e.clientY;
     stage.classList.add('grabbing');
     try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     e.preventDefault();
-    if (!flush) flush = setInterval(flushCam, 100);
+    if (!flush) flush = setInterval(flushCam, 60);   // 60ms 一批，减少 gz service 往返延迟
   });
   stage.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    acc.dyaw += (e.clientX - lastX) * 0.30;
-    acc.dpitch += (e.clientY - lastY) * 0.22;
+    // 灵敏度提高（原来 0.30/0.22 太肉）：水平 1 像素 ≈ 0.55°，垂直 ≈ 0.40°
+    acc.dyaw += (e.clientX - lastX) * 0.55;
+    acc.dpitch += (e.clientY - lastY) * 0.40;
     lastX = e.clientX; lastY = e.clientY;
   });
   const endDrag = (e) => {
@@ -124,6 +128,19 @@ function bindFeed() {
   };
 }
 
+let autoTimer = null;
+function autoCenterOnDrone() {
+  // 等遥测里出现位置再对焦；对上一次就停
+  if (autoTimer || autoCentered) return;
+  autoTimer = setInterval(() => {
+    if (lastTele && lastTele.x !== undefined) {
+      clearInterval(autoTimer); autoTimer = null; autoCentered = true;
+      postCam({ action: 'preset', preset: 'front' });
+    }
+  }, 500);
+  setTimeout(() => { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; } }, 40000);
+}
+
 async function postCam(body) {
   if (lockDrone && lastTele && lastTele.x !== undefined && !body.preset) {
     body.focus = [lastTele.x, lastTele.y, Math.max(0.4, lastTele.z)];
@@ -140,7 +157,7 @@ async function postCam(body) {
 const three = (() => {
   let renderer, scene, camera, drone, trail, goal, grid;
   let target = new THREE.Vector3(0, 0, 0);
-  let cam = { dist: 14, theta: -Math.PI / 3, phi: Math.PI / 3.2 };
+  let cam = { dist: 2.6, theta: -Math.PI / 4, phi: Math.PI / 2.9 };
   const pts = [];
 
   function init(el) {
@@ -159,18 +176,76 @@ const three = (() => {
     scene.add(new THREE.AxesHelper(3));
 
     // 无人机：机体 + 四个旋翼
+    // ---- 更接近真实的 X 型四旋翼（程序化建模，无需外部模型文件）----
+    // 尺寸参考 X500：轴距约 0.5 m，桨径约 0.25 m
     drone = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.16, 0.5),
-      new THREE.MeshBasicMaterial({ color: 0x3aa0ff }));
+    const matBody = new THREE.MeshLambertMaterial({ color: 0x9aa7b4 });
+    const matArm = new THREE.MeshLambertMaterial({ color: 0x49525e });
+    const matMotor = new THREE.MeshLambertMaterial({ color: 0x6b7480 });
+    const matProp = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.55 });
+    const matAccent = new THREE.MeshLambertMaterial({ color: 0x3aa0ff });
+
+    // 机身：两层板 + 电池
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.055, 0.20), matBody);
     drone.add(body);
-    const discGeo = new THREE.CircleGeometry(0.18, 16);
-    const discMat = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.55 });
-    [[0.35, 0.35], [0.35, -0.35], [-0.35, 0.35], [-0.35, -0.35]].forEach(([x, z]) => {
-      const d = new THREE.Mesh(discGeo, discMat);
-      d.rotation.x = -Math.PI / 2;
-      d.position.set(x, 0.06, z);
-      drone.add(d);
+    const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.16), matAccent);
+    topPlate.position.y = 0.033; drone.add(topPlate);
+    const batt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.045, 0.07), matArm);
+    batt.position.set(-0.02, 0.055, 0); drone.add(batt);
+
+    // 四支臂 + 电机 + 桨（X 布局）
+    const props = [];
+    const armLen = 0.175, armPos = 0.125;
+    [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([sx, sz]) => {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.018, 0.032), matArm);
+      arm.position.set(sx * armPos, 0, sz * armPos);
+      arm.rotation.y = -sx * sz * Math.PI / 4;
+      drone.add(arm);
+
+      const mx = sx * armLen * 0.72, mz = sz * armLen * 0.72;
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.035, 12), matMotor);
+      motor.position.set(mx, 0.022, mz); drone.add(motor);
+
+      const hub = new THREE.Group();
+      hub.position.set(mx, 0.042, mz);
+      const prop = new THREE.Group();
+      for (let k = 0; k < 2; k++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.003, 0.016), matProp);
+        blade.position.x = k ? -0.055 : 0.055;   // 两片桨叶
+        prop.add(blade);
+      }
+      hub.add(prop); drone.add(hub);
+      props.push(prop);
     });
+
+    // 起落架（两片滑橇 + 立柱）
+    [-1, 1].forEach((sz) => {
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.012, 0.016), matArm);
+      skid.position.set(0, -0.085, sz * 0.085); drone.add(skid);
+      [-0.09, 0.09].forEach((x) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.07, 0.012), matArm);
+        leg.position.set(x, -0.05, sz * 0.085); drone.add(leg);
+      });
+    });
+
+    // 前置云台相机
+    const gimbal = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10), matMotor);
+    gimbal.position.set(0.10, -0.03, 0); drone.add(gimbal);
+    const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.02, 12),
+      new THREE.MeshBasicMaterial({ color: 0x101820 }));
+    lens.rotation.z = Math.PI / 2;
+    lens.position.set(0.125, -0.03, 0); drone.add(lens);
+
+    // 四个 LED（前两绿后两红）
+    [[0.10, 0.10, 0x37c26a], [0.10, -0.10, 0x37c26a],
+     [-0.10, 0.10, 0xe05555], [-0.10, -0.10, 0xe05555]].forEach(([x, z, c]) => {
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6),
+        new THREE.MeshBasicMaterial({ color: c }));
+      led.position.set(x, 0.02, z); drone.add(led);
+    });
+
+    drone.userData.props = props;
+    drone.scale.setScalar(1.8);     // 真实尺寸只有 0.5 m，放大 1.8 倍便于在 3D 视图观察
     scene.add(drone);
 
     // 轨迹
@@ -197,7 +272,7 @@ const three = (() => {
     });
     renderer.domElement.addEventListener('wheel', (e) => {
       e.preventDefault();
-      cam.dist = Math.max(3, Math.min(80, cam.dist * (e.deltaY > 0 ? 1.1 : 0.9)));
+      cam.dist = Math.max(0.8, Math.min(60, cam.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
     }, { passive: false });
 
     addEventListener('resize', () => {
@@ -209,8 +284,16 @@ const three = (() => {
     animate();
   }
 
+  let propSpin = 0;
   function animate() {
     requestAnimationFrame(animate);
+    // 桨叶旋转：解锁后更快
+    propSpin += drone && drone.userData.armed ? 0.9 : 0.25;
+    if (drone && drone.userData.props) {
+      drone.userData.props.forEach((p, i) => {
+        p.rotation.y = propSpin * (i % 2 ? 1 : -1);
+      });
+    }
     camera.position.set(
       target.x + cam.dist * Math.sin(cam.phi) * Math.cos(cam.theta),
       target.y + cam.dist * Math.cos(cam.phi),
@@ -248,7 +331,7 @@ const three = (() => {
     goal.visible = true;
   }
 
-  function reset() { target.set(0, 0, 0); cam = { dist: 14, theta: -Math.PI / 3, phi: Math.PI / 3.2 }; }
+  function reset() { target.set(0, 0, 0); cam = { dist: 2.6, theta: -Math.PI / 4, phi: Math.PI / 2.9 }; }
 
   return { init, update, setGoal, reset, setFollow: (v) => { followDrone = v; } };
 })();
@@ -470,6 +553,8 @@ async function toggleSim() {
   }).then((x) => x.json()).catch((e) => ({ ok: false, msg: String(e) }));
   toast(r.msg);
   if (r.ok) {
+    autoCentered = false;          // 新一轮仿真：重新自动对焦
+    autoCenterOnDrone();
     let n = 0;
     const t = setInterval(() => { n++; setFeed(streamSrc); if (n > 12) clearInterval(t); }, 8000);
   }
