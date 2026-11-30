@@ -232,6 +232,20 @@ class PX4Interface:
         sp.yaw = float(yaw)
         self.pub_sp.publish(sp)
 
+    def heartbeat_mode_only(self, velocity=True):
+        """只发 offboard_control_mode（维持 OFFBOARD），不发 trajectory_setpoint。
+
+        用途：当速度指令走 XTDrone2 的命令话题时，PX4 的设定点由对方的通信节点
+        发布；我们再往 topic 写一份会互相打架（实测：两路设定点导致飞机不动）。
+        """
+        mode = OffboardControlMode()
+        mode.timestamp = self._now_us()
+        if velocity:
+            mode.velocity = True
+        else:
+            mode.position = True
+        self.pub_mode.publish(mode)
+
     def heartbeat_hold(self):
         """原地悬停 (基于当前位姿)"""
         if self.pos is None:

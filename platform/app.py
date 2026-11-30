@@ -460,6 +460,37 @@ def _kill_owned(proc, sig=15):
 _foreign_cache = {'v': 0, 't': 0.0}
 
 
+def kill_stale_teleop():
+    """清理**本平台遗留**的遥控节点进程。
+
+    为什么必须有：每次重启仿真都会新起一个遥控节点，如果旧的没被回收，
+    多个节点会同时向同一设定点话题发布，PX4 收到互相矛盾的速度指令
+    （实测症状：已解锁、已进 OFFBOARD，但飞机几乎不爬升）。
+    只结束带 DRONE_PLATFORM=1 标记的，命令行启动的不受影响。
+    """
+    killed = 0
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                cmd = f.read().decode('utf-8', 'ignore').replace('\x00', ' ')
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                envraw = f.read().decode('utf-8', 'ignore')
+        except Exception:
+            continue
+        if 'web_teleop' not in cmd or 'DRONE_PLATFORM=1' not in envraw:
+            continue
+        try:
+            os.kill(int(pid), 15)
+            killed += 1
+        except Exception:
+            pass
+    if killed:
+        print(f'[sim] 清理了 {killed} 个遗留遥控进程')
+    return killed
+
+
 def foreign_sim_count(max_age=5.0):
     now = time.time()
     if now - _foreign_cache['t'] < max_age:
@@ -1040,6 +1071,7 @@ class Sim:
 
         # 自动起网页遥控节点（无头时没有键盘/手柄, 控制全靠网页）
         if teleop:
+            kill_stale_teleop()
             tlog = ROOT / 'logs/platform' / f'teleop_{world}.log'
             self.teleop = subprocess.Popen(
                 ['ros2', 'run', 'drone_sim', 'web_teleop',
@@ -1068,6 +1100,7 @@ class Sim:
         if self.teleop is not None and self.teleop.poll() is None:
             _kill_owned(self.teleop)
         self.teleop = None
+        kill_stale_teleop()
         self.exit_code = -15
         if getattr(self, 'xvfb', None) is not None:
             try:
@@ -1138,6 +1171,7 @@ async def stream_cam(request):
 
 def _boot_adopt():
     try:
+        kill_stale_teleop()
         sim.adopt_existing()
     except Exception as e:
         print(f'[sim] 认领失败: {e}')

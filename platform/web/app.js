@@ -167,23 +167,29 @@ const three = (() => {
     el.appendChild(renderer.domElement);
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a0d11);
+    scene.background = new THREE.Color(0xf2f5f8);
 
     camera = new THREE.PerspectiveCamera(55, el.clientWidth / el.clientHeight, 0.1, 500);
-
-    grid = new THREE.GridHelper(40, 40, 0x2a333d, 0x1b2229);
+    // 浅色背景 + 网格 + 光照（Lambert 材质没有光就是全黑，必须显式加灯）
+    const grid = new THREE.GridHelper(40, 40, 0x9aa8b6, 0xd5dde5);
+    grid.material.opacity = 0.85; grid.material.transparent = true;
     scene.add(grid);
-    scene.add(new THREE.AxesHelper(3));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const key = new THREE.DirectionalLight(0xffffff, 0.75);
+    key.position.set(6, 12, 8); scene.add(key);
+    const fill = new THREE.DirectionalLight(0x9fb8d0, 0.35);
+    fill.position.set(-8, 6, -6); scene.add(fill);
+    scene.add(new THREE.AxesHelper(0.8));
 
     // 无人机：机体 + 四个旋翼
     // ---- 更接近真实的 X 型四旋翼（程序化建模，无需外部模型文件）----
     // 尺寸参考 X500：轴距约 0.5 m，桨径约 0.25 m
     drone = new THREE.Group();
-    const matBody = new THREE.MeshLambertMaterial({ color: 0x9aa7b4 });
-    const matArm = new THREE.MeshLambertMaterial({ color: 0x49525e });
+    const matBody = new THREE.MeshLambertMaterial({ color: 0x3d4854 });
+    const matArm = new THREE.MeshLambertMaterial({ color: 0x2b333c });
     const matMotor = new THREE.MeshLambertMaterial({ color: 0x6b7480 });
-    const matProp = new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.55 });
-    const matAccent = new THREE.MeshLambertMaterial({ color: 0x3aa0ff });
+    const matProp = new THREE.MeshBasicMaterial({ color: 0x546e88, transparent: true, opacity: 0.62 });
+    const matAccent = new THREE.MeshLambertMaterial({ color: 0x1976d2 });
 
     // 机身：两层板 + 电池
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.055, 0.20), matBody);
@@ -251,12 +257,12 @@ const three = (() => {
     // 轨迹
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(600 * 3), 3));
-    trail = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x37c26a }));
+    trail = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x0f9d58 }));
     scene.add(trail);
 
     // 目标点
     goal = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0xe0a72a }));
+      new THREE.MeshBasicMaterial({ color: 0xd9820b }));
     goal.visible = false;
     scene.add(goal);
 
@@ -275,11 +281,19 @@ const three = (() => {
       cam.dist = Math.max(0.8, Math.min(60, cam.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
     }, { passive: false });
 
-    addEventListener('resize', () => {
-      renderer.setSize(el.clientWidth, el.clientHeight);
-      camera.aspect = el.clientWidth / el.clientHeight;
+    const fit = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-    });
+    };
+    addEventListener('resize', fit);
+    // 卡片高度变化（窗口缩放/布局变化）也要跟随
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(el);
+    setTimeout(fit, 50);
 
     animate();
   }
