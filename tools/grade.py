@@ -150,7 +150,7 @@ def wait_for_status(ns='/x500_0', timeout=180):
 class Sampler:
     """多机位姿 + PX4 状态 + 速度 + 任意里程计话题 采样"""
 
-    def __init__(self, namespaces=('/x500_0',), odom_topics=None):
+    def __init__(self, namespaces=('/x500_0',), odom_topics=None, map_topic=None):
         import rclpy
         from rclpy.node import Node
         from rclpy.qos import qos_profile_sensor_data
@@ -192,6 +192,20 @@ class Sampler:
                     (time.time(), m.pose.pose.position.x,
                      m.pose.pose.position.y, m.pose.pose.position.z))),
                 qos_profile_sensor_data)
+
+        # 地图采样(建图类场景): 记录每次 map 消息的 占用/空闲/未知 栅格数
+        self.maps = []
+        if map_topic:
+            from nav_msgs.msg import OccupancyGrid
+            def _on_map(m):
+                try:
+                    occ = sum(1 for v in m.data if v > 50)
+                    free = sum(1 for v in m.data if v == 0)
+                except Exception:
+                    occ = free = 0
+                self.maps.append((time.time(), occ, free,
+                                  m.info.resolution, m.info.width, m.info.height))
+            self.node.create_subscription(OccupancyGrid, map_topic, _on_map, 10)
 
         self._stop = False
         self._th = threading.Thread(target=self._spin, daemon=True)
@@ -353,6 +367,26 @@ def probe_lio(ctx):
             '轨迹跨度': round(span, 2)}
 
 
+@probe('slam.indoor_mapping')
+def probe_indoor_slam(ctx):
+    """室内建图: 地图面积 / 占据栅格 / 地图更新频率 / 飞行覆盖跨度"""
+    maps = [m for m in ctx.s.maps if m[0] >= ctx.t_start]
+    ps = ctx.poses()
+    if not maps:
+        return {'建图面积': 0.0, '占据栅格数': 0, '地图更新频率': 0.0, '飞行跨度': 0.0}
+    # 取最后一次地图(累计结果)
+    t_last, occ, free, res, w, h = maps[-1]
+    area = (occ + free) * (res ** 2)
+    dur = max(1e-3, maps[-1][0] - maps[0][0])
+    xs = [p[1] for p in ps]; ys = [p[2] for p in ps]
+    span = max(max(xs) - min(xs), max(ys) - min(ys)) if xs else 0.0
+    return {'建图面积': round(area, 1),
+            '占据栅格数': int(occ),
+            '地图更新频率': round(len(maps) / dur, 2),
+            '飞行跨度': round(span, 1)}
+
+
+@probe('plan.indoor_navigation')
 @probe('plan.obstacle_avoidance')
 def probe_avoid(ctx):
     ps = ctx.poses()
@@ -545,7 +579,8 @@ def run_scenario(sc, runs, platform='xtd2'):
         procs = []
         try:
             # 采样器尽早创建: 它是**唯一** spin 方, 主线程只轮询
-            sampler = Sampler(namespaces=namespaces, odom_topics=odom_topics)
+            sampler = Sampler(namespaces=namespaces, odom_topics=odom_topics,
+                              map_topic=sc.get('map_topic'))
             ready = sampler.wait_ready(180)
             if not ready and not own_stack:
                 print('  ⟳ 首次未就绪, 清理残留后重试一次 ...')

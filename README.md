@@ -4,7 +4,7 @@
 >
 > 🔄 **双平台同步**：本仓库同时托管在 [GitHub](https://github.com/howe12/Drone_ros2) 与 [Gitee](https://gitee.com/huo-haijie/Drone_ros2)，一次 `git push origin main` 双发；协作者请先读 [docs/GITEE_SYNC.md](docs/GITEE_SYNC.md)。
 >
-> ⚠️ **验证状态以本文档的[自动判定表](#验证状态与自动判分)为准**：12 个场景中 **9 个通过、3 个未达标**（集群、VTOL、VIO）。
+> ⚠️ **验证状态以本文档的[自动判定表](#验证状态与自动判分)为准**：14 个场景中 **11 个通过、3 个未达标**（集群、VTOL、VIO）。
 > 所有结论都可用 `bash scripts/grade.sh` 复现，不依赖截图。
 >
 > 🙏 **本项目建立在 [PX4](https://github.com/PX4/PX4-Autopilot) 与 [XTDrone2](https://github.com/zuiyue52/XTDrone2) 之上**，
@@ -286,6 +286,8 @@ bash scripts/grade_all.sh                                     # 批量跑全部
 |---|---|---|---|---|
 | `ctrl.takeoff_hover_land` 起飞-悬停-降落 | ✅ **PASS** | 高度误差 0.21m / 32.5s / 正常上锁 | <0.4m / <75s | — |
 | `ctrl.waypoint_square` 正方形航点 | ✅ **PASS** | 到点误差 **0.26m** / 命中 **4/4** / 正常上锁 | <0.5m / ≥4 | [▶](videos/ctrl.waypoint_square.mp4) |
+| `slam.indoor_mapping` 室内 2D 建图 | ✅ **PASS** | 建图 391.5 m² / 占据 2356 格 / 0.51 Hz / 跨度 14.2 m | >300 m² / >1500 / >0.5Hz / >10m | [地图](screenshots/22_indoor_slam_map.png) |
+| `plan.indoor_navigation` 室内导航 | ✅ **PASS** | 最近接近 0.15 m / 结束误差 1.53 m / 离障碍 2.7 m | <1.2 / <2.0 / >0.5 | — |
 | `vision.yolo_detect` YOLO 检测 | ✅ **PASS** | 飞行中检出 person **48 次**（0.57~0.89）| — | [▶](videos/vision.yolo_detect.mp4) |
 | `vision.aruco_precision_landing` 精准降落 | ✅ **PASS** | 落点偏差 **0.028–0.083m** / 正常上锁 | <0.15m | [▶](videos/vision.aruco_precision_landing.mp4) |
 | `slam.lio_odometry` 3D 激光里程计 | ✅ **PASS** | 高度误差 **0.002~0.015m** / 8.7~9.4Hz / 跨度 3.5~3.6m | <0.2m / >5Hz / >2m | [▶](videos/slam.lio_odometry.mp4) |

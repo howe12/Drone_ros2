@@ -280,3 +280,52 @@ scenarios:
     evidence: logs/e6_vins5.log
     pitfalls: [视觉惯性对齐失败misalign, LK金字塔断言崩溃]
     status: unverified
+
+  - id: slam.indoor_mapping
+    level: L4
+    title: 室内 2D 建图（slam_toolbox，indoor_hall 20×20 m）
+    model: gz_x500_lidar_2d
+    world: indoor_hall
+    stack: auto
+    namespaces: ['/x500_lidar_2d_0']
+    map_topic: /map
+    duration: 160
+    command: |
+      ros2 launch drone_sim slam_2d.launch.py ns:=/x500_lidar_2d_0
+      ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_lidar_2d_0 mission:=indoor_survey speed:=0.8 takeoff_altitude:=1.5
+    metrics:
+      - {name: 建图面积, threshold: '> 300', unit: 'm²', how: '最后一次 map 中 占用+空闲 栅格 × 分辨率²'}
+      - {name: 占据栅格数, threshold: '> 1500', unit: '格', how: 'map.data 中 >50 的栅格数（墙体与家具）'}
+      - {name: 地图更新频率, threshold: '> 0.5', unit: 'Hz', how: 'map 消息数 / 时长'}
+      - {name: 飞行跨度, threshold: '> 10', unit: 'm', how: 'gz 真值轨迹的 x/y 跨度'}
+    evidence: screenshots/22_indoor_slam_map.png, screenshots/22_indoor_slam_scene.png
+    pitfalls:
+      - 出生点若贴墙会撞；航线半径要小于到墙距离
+      - 缺 /clock 时 slam_toolbox 会卡住（launch 已设 use_sim_time）
+      - 家具若为动态刚体会被撞倒并污染地图，需 static
+      - 起飞高度必须低于天花板（默认 5.0 m 会撞顶，实测被顶在 4.26 m 不动）
+    status: verified
+
+  - id: plan.indoor_navigation
+    level: L5
+    title: 室内自主导航（避开家具飞到对角）
+    model: gz_x500_depth
+    world: indoor_hall
+    stack: auto
+    namespaces: ['/x500_depth_0']
+    duration: 170
+    goal: [5.0, 4.0, 1.5]
+    arrive_tol: 1.0
+    obstacles: [[7.5, 5.5], [5.0, 8.5], [3.5, -3.0]]
+    command: |
+      ros2 run drone_sim planner_reactive --ros-args -p px4_ns:=/x500_depth_0 -p target_x:=5.0 -p target_y:=4.0 -p target_z:=1.5
+    metrics:
+      - {name: 最近接近距离, threshold: '< 1.2', unit: 'm', how: '轨迹到目标的最近距离'}
+      - {name: 结束误差, threshold: '< 2.0', unit: 'm', how: '结束时与目标的距离'}
+      - {name: 障碍最小距离, threshold: '> 0.5', unit: 'm', how: '轨迹到给定家具中心的最小距离'}
+    evidence: 本场景判定报告(grade.sh), 录屏待补
+    pitfalls:
+      - 起飞高度需低于天花板（默认 5.0m 会撞顶）
+      - 室内空间小，速度过快会撞家具
+      - planner_reactive 启动时自标定机体系与世界系映射，别在悬停中强杀
+    status: verified
