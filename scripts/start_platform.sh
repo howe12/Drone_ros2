@@ -62,13 +62,17 @@ fi
 URL="http://127.0.0.1:$port/"
 echo "✓ 平台已就绪: $URL   (pid $PID)"
 echo
-echo "  界面里可以直接:"
-echo "    · 选世界 -> 启动世界   启动仿真（勾无头则不开 Gazebo 窗口）"
-echo "    · 点任务卡片          跑一次判定（约 3-5 分钟）"
-echo "    · 右上角              显示遥测频率与视频流 fps/KB/s"
+echo "  界面里怎么用:"
+echo "    1) 下方「仿真控制」选 世界/机型，勾「静默运行」-> 点「启动仿真」（等 60-90 s）"
+echo "    2) 画面区可直接拖拽转视角、滚轮缩放；上方有 跟随/前视/侧视/俯视/复位"
+echo "    3) 「手动控制」起飞后可用 WASD/RF/空格；「任务梯度」点卡片跑判定"
+echo "    4) 右上角「自检」可随时检查各组件状态"
 echo
-echo "  停止: kill $PID    或   bash scripts/clean_sim.sh"
+echo "  停止: kill $PID   （只停平台，不会动命令行起的仿真）"
 echo "  日志: tail -f logs/platform_app.log"
+
+# 记下地址，方便以后直接查
+echo "$URL" > "$ROOT/logs/platform_url.txt"
 
 if [ "$NO_BROWSER" != "1" ] && command -v xdg-open >/dev/null 2>&1; then
   (DISPLAY="$DISPLAY" xdg-open "$URL" >/dev/null 2>&1 &) || true
