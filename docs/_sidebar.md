@@ -28,6 +28,7 @@
 - **第六部分 · 工程化**
   - [15 Sim2Real 实机之路](course/15-sim2real.md)
   - [16 自动判分与作业系统](course/16-grading.md)
+  - [17 室内综合实验：建图 + 自主导航](course/17-indoor.md)
   - [故障实验室（FAQ）](faq.md)
 
 - **附录 · 参考手册**

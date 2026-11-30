@@ -391,6 +391,14 @@ bash scripts/run_yolo.sh /x500_mono_cam_0/camera/image_raw \
 > SPAWN_X=0 SPAWN_Y=0 CIRCLE_RADIUS=2.0 bash scripts/record_indoor_video.sh
 > ```
 
+**室内自主导航**（深度相机 + 反应式规划器，从中心飞到 (5,4)，绕开家具；实测离障碍 2.7 m）
+
+![室内导航](videos/indoor_hall.navigation.gif)
+[▶ 原速 MP4](videos/indoor_hall.navigation.mp4)
+
+> 录制：`bash scripts/record_indoor_nav.sh indoor_hall gz_x500_depth`
+> —— 自带目标点自检（离墙 <1.5 m 或离天花板 <0.6 m 直接拒绝起飞），等升空后才开录。
+
 ### 运行截图
 
 **① 起飞爬升**（遥测 z = -4.55 m，NED 坐标即高度 4.55 m）:

@@ -106,7 +106,7 @@ ROS1 版的世界是 SDF 文件，理论上可移植到 Harmonic，但需要逐�
 | 场景 id | 内容 | 实测结果（2026-11-30）|
 |---|---|---|
 | `slam.indoor_mapping` | `gz_x500_lidar_2d` + slam_toolbox + 方形巡检航线 | **PASS**：建图 **391.5 m²**（大厅 400 m²，近乎全覆盖）、占据栅格 2356、地图更新 0.51 Hz、飞行跨度 14.2 m |
-| `plan.indoor_navigation` | `gz_x500_depth` + 反应式规划器，从中心飞到 (5, 4) 绕开家具 | **PASS**：最近接近 0.15 m、结束误差 1.53 m、离障碍 2.7 m |
+| `plan.indoor_navigation` | `gz_x500_depth` + 反应式规划器，从中心飞到 (5, 4) 绕开家具（[录屏](../videos/indoor_hall.navigation.gif)）| **PASS**：最近接近 0.15 m、结束误差 1.53 m、离障碍 2.7 m |
 
 ![室内建图结果](../screenshots/22_indoor_slam_map.png)
 

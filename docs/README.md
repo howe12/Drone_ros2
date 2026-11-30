@@ -54,6 +54,7 @@ bash scripts/run_simulation.sh xtd2    # 启动 Gazebo Harmonic + PX4 SITL
 | 规划与任务 | 09 反应式避障 / 10 行为树 / 11 安全围栏 | E7 E10 E12 | L5 |
 | 多机与机型 | 12 编队 / 13 集群交叉 / 14 VTOL | E3 E9 E11 | L6 |
 | 工程化 | 15 Sim2Real / 16 自动判分 / 故障实验室 | E12 + 平台层 | — |
+| 综合实践 | [17 室内综合实验](course/17-indoor.md)：室内建图 + 避障导航 | 两个实验，各一套指标 | L4–L5 |
 
 ## 环境资产指南
 

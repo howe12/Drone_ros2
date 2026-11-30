@@ -323,7 +323,7 @@ scenarios:
       - {name: 最近接近距离, threshold: '< 1.2', unit: 'm', how: '轨迹到目标的最近距离'}
       - {name: 结束误差, threshold: '< 2.0', unit: 'm', how: '结束时与目标的距离'}
       - {name: 障碍最小距离, threshold: '> 0.5', unit: 'm', how: '轨迹到给定家具中心的最小距离'}
-    evidence: 本场景判定报告(grade.sh), 录屏待补
+    evidence: videos/indoor_hall.navigation.gif, videos/indoor_hall.navigation.mp4
     pitfalls:
       - 起飞高度需低于天花板（默认 5.0m 会撞顶）
       - 室内空间小，速度过快会撞家具
