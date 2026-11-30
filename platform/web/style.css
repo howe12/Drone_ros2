@@ -143,3 +143,14 @@ main{grid-template-areas:"view view3d" "ctrl side" "tasks side"}
   font:12px/1.6 ui-monospace,Menlo,monospace;color:#9fd0ff;word-break:break-all}
 .cmdline code{color:#cfd9e4}
 .log.tall{max-height:170px;margin:0;border-radius:0;border-left:0;border-right:0}
+
+/* 视频区：禁止原生拖拽/选中，明确光标含义 */
+.stage img{-webkit-user-drag:none;user-drag:none;user-select:none;
+  -webkit-user-select:none;pointer-events:auto}
+.stage{cursor:grab;touch-action:none}
+.stage.grabbing{cursor:grabbing}
+.stage .crosshair{position:absolute;left:50%;top:50%;width:18px;height:18px;
+  margin:-9px 0 0 -9px;pointer-events:none;opacity:.45}
+.stage .crosshair::before,.stage .crosshair::after{content:'';position:absolute;background:#9fd0ff}
+.stage .crosshair::before{left:8px;top:0;width:2px;height:18px}
+.stage .crosshair::after{left:0;top:8px;width:18px;height:2px}

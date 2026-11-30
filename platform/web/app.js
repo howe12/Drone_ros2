@@ -29,6 +29,7 @@ const f2 = (v, n = 2) => (v === undefined || v === null || Number.isNaN(v))
 
 let followDrone = true;
 let simState = { alive: false };
+let lockDrone = true;              // 锁定机体：焦点始终跟着无人机（否则容易把飞机转出画面）
 let lastTele = null;
 let currentTier = null;
 let lastTrajLen = 0;
@@ -56,36 +57,64 @@ function bindFeed() {
       feed.src = btn.dataset.src + (btn.dataset.src.includes('?') ? '&' : '?') + 't=' + Date.now();
     };
   });
-  // 拖拽 = 转 Gazebo 相机；滚轮 = 缩放
-  let drag = false, px = 0, py = 0, acc = { dyaw: 0, dpitch: 0 }, timer = null;
+  // ---- 视角交互 ----
+  // 关键修复：直接拖 <img> 会触发浏览器**原生图片拖拽**（拖出半透明缩略图），
+  // 用户看到的是"拖动整个 Gazebo 画面"而不是转相机。
+  // 解决：禁用 draggable + 阻止 dragstart，并改用 Pointer Events + setPointerCapture，
+  // 这样鼠标移出画面也能持续拖动、松开一定结束（不会"在别处动鼠标也影响"）。
   const stage = $('#stage');
-  stage.addEventListener('mousedown', (e) => {
-    if (e.target.tagName !== 'IMG') return;
-    drag = true; px = e.clientX; py = e.clientY; stage.classList.add('grabbing');
-  });
-  window.addEventListener('mouseup', () => {
-    drag = false; stage.classList.remove('grabbing');
-    if (timer) { clearInterval(timer); timer = null; }
-    if (acc.dyaw || acc.dpitch) { postCam({ dyaw: acc.dyaw, dpitch: acc.dpitch }); acc = { dyaw: 0, dpitch: 0 }; }
-  });
-  window.addEventListener('mousemove', (e) => {
-    if (!drag) return;
-    acc.dyaw += (e.clientX - px) * 0.35;
-    acc.dpitch += (e.clientY - py) * 0.25;
-    px = e.clientX; py = e.clientY;
-    if (!timer) timer = setInterval(() => {
-      if (!acc.dyaw && !acc.dpitch) return;
-      postCam({ dyaw: acc.dyaw, dpitch: acc.dpitch });
-      acc = { dyaw: 0, dpitch: 0 };
-    }, 120);
-  });
-  stage.addEventListener('wheel', (e) => {
+  const feedEl = $('#feed');
+  let drag = false, lastX = 0, lastY = 0;
+  let acc = { dyaw: 0, dpitch: 0 }, flush = null;
+
+  const flushCam = () => {
+    if (!acc.dyaw && !acc.dpitch) return;
+    postCam({ dyaw: acc.dyaw, dpitch: acc.dpitch });
+    acc = { dyaw: 0, dpitch: 0 };
+  };
+
+  feedEl.addEventListener('dragstart', (e) => e.preventDefault());
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    drag = true; lastX = e.clientX; lastY = e.clientY;
+    stage.classList.add('grabbing');
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     e.preventDefault();
-    postCam({ dscale: e.deltaY > 0 ? 1.12 : 0.9 });
+    if (!flush) flush = setInterval(flushCam, 100);
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    acc.dyaw += (e.clientX - lastX) * 0.30;
+    acc.dpitch += (e.clientY - lastY) * 0.22;
+    lastX = e.clientX; lastY = e.clientY;
+  });
+  const endDrag = (e) => {
+    if (!drag) return;
+    drag = false;
+    stage.classList.remove('grabbing');
+    if (flush) { clearInterval(flush); flush = null; }
+    flushCam();
+    try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+  };
+  stage.addEventListener('pointerup', endDrag);
+  stage.addEventListener('pointercancel', endDrag);
+  stage.addEventListener('lostpointercapture', endDrag);
+  stage.addEventListener('wheel', (e) => {
+    if (e.target.tagName !== 'IMG') return;
+    e.preventDefault();
+    postCam({ dscale: e.deltaY > 0 ? 1.10 : 0.91 });
   }, { passive: false });
+  stage.addEventListener('dblclick', () => postCam({ action: 'preset', preset: 'reset' }));
+
+
   document.querySelectorAll('.tab.cam').forEach((b) => {
     b.onclick = () => postCam({ action: 'preset', preset: b.dataset.preset });
   });
+  const lock = $('#btn-lock');
+  if (lock) lock.onclick = () => {
+    lockDrone = !lockDrone;
+    lock.classList.toggle('active', lockDrone);
+  };
 
   $('#btn-shot').onclick = () => {
     const a = document.createElement('a');
@@ -96,6 +125,9 @@ function bindFeed() {
 }
 
 async function postCam(body) {
+  if (lockDrone && lastTele && lastTele.x !== undefined && !body.preset) {
+    body.focus = [lastTele.x, lastTele.y, Math.max(0.4, lastTele.z)];
+  }
   try {
     await fetch('/api/camera', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -252,6 +284,11 @@ function renderTelemetry(t) {
   lastTele = d;
 
   three.update(d);
+  // 相机状态显示（让用户知道当前 yaw/pitch/dist）
+  const ci = $('#cam-info'), cam = simState && simState.cam;
+  if (ci && cam) {
+    ci.textContent = `yaw ${Math.round(cam.yaw)}° · pitch ${Math.round(cam.pitch)}° · dist ${cam.dist.toFixed(1)}`;
+  }
 }
 
 /* ------------------------------------------------------------------ 任务区 */

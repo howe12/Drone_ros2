@@ -32,10 +32,13 @@
         <button class="tab cam" data-preset="side">侧视</button>
         <button class="tab cam" data-preset="top">俯视</button>
         <button class="tab cam" data-preset="reset">复位</button>
+        <span class="sep"></span>
+        <button class="tab active" id="btn-lock">锁定机体</button>
+        <span id="cam-info" class="pill">yaw - · pitch - · dist -</span>
       </div>
     </div>
     <div class="stage" id="stage">
-      <img id="feed" alt="">
+      <img id="feed" alt="" draggable="false">
       <div id="feed-hint" class="hint">
         画面为空：先在下方「仿真控制」点「启动仿真」<br>
         <span class="muted">启动后可在画面上拖拽旋转视角、滚轮缩放</span>

@@ -525,6 +525,31 @@ async def mjpeg_stream(request, generator):
 
 
 _wid_cache = {'wid': '', 't': 0.0, 'disp': ''}
+_disp_state = {'good': '', 'bad': {}}      # 可用 display / 失败显示 -> 过期时间
+
+
+async def _find_window_any(preferred):
+    """依次在 preferred / :99 / :0 上找 Gazebo 窗口，返回 (wid, display)。
+    为什么要探测多个：平台重启后并不知道之前的仿真跑在哪个 display 上
+    （静默模式在 :99，普通模式在 :0），只认一个就会"平台在跑但画面全黑"。
+    """
+    now = time.time()
+    if _disp_state['good']:
+        preferred = _disp_state['good']
+    cands = []
+    for d in (preferred, ':99', ':0'):
+        if d and d not in cands and _disp_state['bad'].get(d, 0) < now:
+            cands.append(d)
+    for d in cands:
+        env = dict(os.environ, DISPLAY=d)
+        wid = await _find_gz_window(env)
+        if wid:
+            _disp_state['good'] = d
+            _disp_state['bad'].pop(d, None)
+            return wid, d
+        # 失败显示 20s 内不再尝试，避免每轮都空等
+        _disp_state['bad'][d] = time.time() + 20
+    return '', preferred
 
 
 async def _find_gz_window(env):
@@ -541,7 +566,7 @@ async def _find_gz_window(env):
     try:
         proc = await asyncio.create_subprocess_exec(
             sys.executable, str(ROOT / 'tools/raise_gz_window.py'),
-            '--wait', '10', '--quiet',
+            '--wait', os.environ.get('PLATFORM_WIN_WAIT', '3'), '--quiet',
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, env=env)
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=15)
         wid = (out or b'').decode().split()[0] if out.strip() else ''
@@ -600,6 +625,9 @@ async def api_camera(request):
         ok, out = await _gz_camera(['follow', '--name', name])
         return web.json_response({'ok': ok, 'msg': out, 'cam': CAM})
     else:                                   # orbit: 相对拖动
+        fp = d.get('focus')
+        if isinstance(fp, (list, tuple)) and len(fp) == 3:
+            CAM['focus'] = tuple(float(v) for v in fp)
         CAM['yaw'] = (CAM['yaw'] + float(d.get('dyaw', 0))) % 360
         CAM['pitch'] = max(-85.0, min(85.0, CAM['pitch'] + float(d.get('dpitch', 0))))
         CAM['dist'] = max(2.0, min(80.0, CAM['dist'] * float(d.get('dscale', 1.0))))
@@ -700,19 +728,21 @@ class FrameHub:
 
     # ---------- 生产 ----------
     async def _producer(self):
-        # 静默模式下抓的是 Xvfb 虚拟屏上的 Gazebo 窗口
-        env = dict(os.environ, DISPLAY=(sim.display if 'sim' in globals() else DISPLAY))
         while True:
             if not self.slots:
                 await asyncio.sleep(0.5)
                 continue
-            wid = await _find_gz_window(env)
+            # 每轮都重新取一次 DISPLAY：静默模式下平台会把仿真放到 :99，
+            # 而任务可能在仿真启动**之前**就创建了，固定住旧 DISPLAY 会永远抓不到窗口。
+            pref = (sim.display if 'sim' in globals() else DISPLAY) or DISPLAY
+            wid, disp = await _find_window_any(pref)
             if not wid:
                 await asyncio.sleep(3)
                 continue
+            env = dict(os.environ, DISPLAY=disp)
             cmd = ['ffmpeg', '-loglevel', 'error', '-nostdin', '-y',
                    '-f', 'x11grab', '-window_id', wid, '-framerate', '10',
-                   '-i', env['DISPLAY'],
+                   '-i', disp,
                    # 缩到 960 宽：单帧 107KB -> 72KB，细节仍够看清机体
                    '-vf', 'scale=960:-2',
                    '-f', 'mjpeg', '-q:v', '6', '-']
@@ -852,9 +882,51 @@ class Sim:
         self.cmd = []          # 实际执行的命令（界面上要能看到）
         self.exit_code = None
         self.started_at = 0.0
+        self.adopted_pid = 0          # 平台重启后"认领"的、之前由平台启动的仿真
+
+    def adopt_existing(self):
+        """平台重启后，认领之前由**本平台**启动、仍在运行的仿真。
+        只认领带 DRONE_PLATFORM=1 标记的进程 —— 命令行起的不会被碰。
+        """
+        if self.proc is not None:
+            return
+        for pid in os.listdir('/proc'):
+            if not pid.isdigit():
+                continue
+            try:
+                with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                    cmd = f.read().decode('utf-8', 'ignore').replace('\x00', ' ')
+                with open(f'/proc/{pid}/environ', 'rb') as f:
+                    envraw = f.read().decode('utf-8', 'ignore')
+            except Exception:
+                continue
+            if 'DRONE_PLATFORM=1' not in envraw or 'run_simulation.sh' not in cmd:
+                continue
+            parts = cmd.split()
+            world = parts[-1] if parts else ''
+            model = parts[-2] if len(parts) > 1 else ''
+            disp = ':0'
+            for kv in envraw.split('\x00'):
+                if kv.startswith('DISPLAY='):
+                    disp = kv.split('=', 1)[1]
+            self.adopted_pid = int(pid)
+            self.world, self.model = world, model
+            self.display = disp
+            self.headless = False
+            self.ns = '/' + (model[3:] if model.startswith('gz_') else model) + '_0'
+            self.cmd = ['bash', 'scripts/run_simulation.sh', 'xtd2', model, world]
+            print(f'[sim] 已认领平台此前启动的仿真 pid={pid} world={world} display={disp}')
+            return
 
     def status(self):
         alive = self.proc is not None and self.proc.poll() is None
+        if not alive and self.adopted_pid:
+            try:
+                os.kill(self.adopted_pid, 0)
+                alive = True
+            except OSError:
+                alive = False
+                self.adopted_pid = 0
         tz = self.teleop is not None and self.teleop.poll() is None
         if self.proc is not None:
             self.exit_code = self.proc.poll()
@@ -978,9 +1050,17 @@ class Sim:
         return True, f'已启动仿真：{world} / {model}（{mode}），遥控节点 {self.ns}'
 
     def stop(self):
-        if self.proc is None or self.proc.poll() is not None:
+        if (self.proc is None or self.proc.poll() is not None) and not self.adopted_pid:
             self.proc = None
             return False, '没有正在运行的仿真'
+        if self.adopted_pid:
+            try:
+                os.killpg(os.getpgid(self.adopted_pid), 15)
+            except Exception:
+                pass
+            self.adopted_pid = 0
+            self.display = DISPLAY
+            return True, '已停止（认领的）仿真'
         _kill_owned(self.proc)
         self.proc = None
         if self.teleop is not None and self.teleop.poll() is None:
@@ -1054,6 +1134,13 @@ async def stream_cam(request):
     return await mjpeg_stream(request, lambda: cam_frames(topic))
 
 
+def _boot_adopt():
+    try:
+        sim.adopt_existing()
+    except Exception as e:
+        print(f'[sim] 认领失败: {e}')
+
+
 def main():
     global bridge
     ap = argparse.ArgumentParser()
@@ -1063,6 +1150,7 @@ def main():
 
     bridge = RosBridge()
     bridge.start()
+    _boot_adopt()
 
     app = web.Application()
     app.add_routes([
