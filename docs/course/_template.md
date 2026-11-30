@@ -47,7 +47,7 @@
 <终端输出样例>
 ```
 
-![<图名>](images/PLACEHOLDER-<id>.png)
+![<图名>](../images/PLACEHOLDER-<id>.png)
 
 **图 X.1　<一句能独立成立的结论，不是"图 X：说明"。>**
 

@@ -70,6 +70,32 @@
 
 **许可**：官方必须确认许可（PX4 文档为 CC BY 4.0，需署名）。来源不明、二手教程、公众号图片一律不用。
 
+
+### 图片路径必须写 `../images/`
+
+`course/` 下的章节引用图片时，**一律写 `../images/xxx.jpg`**，不要写 `images/xxx.jpg`。
+
+原因（2026-11-30 实测）：docsify 4.13.1 会**按当前路由目录**给相对路径加前缀，`relativePath: false` 也不能阻止。
+
+```text
+写在 course/03-sensors.md 里的 images/x.jpg
+  → docsify 生成 src="/Drone_ros2/course/images/x.jpg"  ❌ 404
+
+写 ../images/x.jpg
+  → 生成 src="/course/../images/x.jpg"
+  → 浏览器归一化成 /Drone_ros2/images/x.jpg            ✅ 200
+```
+
+根级页面（`GLOSSARY.md`、`README.md`）在根路由下，写 `images/xxx` 是对的，**不要瞎改**。
+
+**验证方法**（改完必做）：
+
+```bash
+# 看 docsify 实际生成的 src
+google-chrome --headless=new --dump-dom \
+  "https://howe12.github.io/Drone_ros2/#/course/03-sensors" | grep -o '<img[^>]*>'
+```
+
 ### 生图占位格式（仅第 3 类使用）
 
 需要原理图、架构图、流程图但暂无图片时，**必须**在正文中插入占位块，并写好生图提示词，便于后续用生图模型补齐。占位块格式：

@@ -94,7 +94,7 @@ ros2 run drone_sim planner_reactive --ros-args \
 
 飞行画面：
 
-![避障飞行](images/27_e7_reactive_planner.png)
+![避障飞行](../images/27_e7_reactive_planner.png)
 
 **飞机绕过障碍后抵达目标点——注意轨迹不是直线，而是先侧移再回正。**
 

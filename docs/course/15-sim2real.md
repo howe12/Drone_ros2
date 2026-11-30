@@ -181,7 +181,7 @@ grep -rn "PARAM_DEFINE_FLOAT(COM_RC_LOSS_T" PX4-Autopilot/src/
 
 ## 2. 差距到底在哪几层
 
-![图 15.1 仿真与实机的观感差距](images/ai-ch15-sim-vs-real.jpg)
+![图 15.1 仿真与实机的观感差距](../images/ai-ch15-sim-vs-real.jpg)
 
 **图 15.1　左边是仿真场景的典型观感（低多边形、平淡光照、无风无尘），右边是实机面对的真实环境。**
 

@@ -93,7 +93,7 @@ how: |
   WID=$(DISPLAY=:0 xwininfo -root -tree | grep -oE '0x[0-9a-f]+ "Gazebo Sim"' | head -1 | awk '{print $1}')
   DISPLAY=:0 import -window "$WID" docs/images/shot-ch01-stack-ready.png
 -->
-![图 1.1 栈就绪画面](images/PLACEHOLDER-shot-ch01-stack-ready.png)
+![图 1.1 栈就绪画面](../images/PLACEHOLDER-shot-ch01-stack-ready.png)
 
 **图 1.1　`Ready for takeoff!` 出现时，三块拼图才真正咬合。**
 
@@ -118,7 +118,7 @@ ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0 -p circle_duratio
 
 飞机起飞后的画面（真实运行截图）：
 
-![首飞画面](images/04_xtd2_x500_takeoff.png)
+![首飞画面](../images/04_xtd2_x500_takeoff.png)
 
 **起飞那一刻：桨转起来，机身离地，高度开始爬。**
 
@@ -146,7 +146,7 @@ how: |
   python3 tools/grade.py --scenario ctrl.takeoff_hover_land --runs 1 --md /tmp/out.md
   截终端输出，或 cat /tmp/out.md 后截图
 -->
-![图 1.2 判分报告](images/PLACEHOLDER-shot-ch01-grade-report.png)
+![图 1.2 判分报告](../images/PLACEHOLDER-shot-ch01-grade-report.png)
 
 **图 1.2　判分不问"看起来飞了没有"，只问三个数字。**
 
@@ -189,7 +189,7 @@ how: |
 先解释 **DDS**：一种"发布-订阅"通信标准——程序之间不直接调用，而是把消息发到**按名字区分的通道（话题）**，谁需要谁订阅。ROS2 底层就是它。PX4 跑在嵌入式硬件上，用的是它的轻量变体 **uXRCE-DDS**；两种"方言"不同，所以需要 `MicroXRCEAgent` 当翻译：
 
 <!-- 官方图：PX4 用户指南《uXRCE-DDS (PX4-ROS 2 Bridge)》，CC BY 4.0，已下载至本地 external/ -->
-![图 1.3 uXRCE-DDS 与 ROS2 的官方架构](images/external/px4-uxrce-dds-ros2-arch.svg)
+![图 1.3 uXRCE-DDS 与 ROS2 的官方架构](../images/external/px4-uxrce-dds-ros2-arch.svg)
 
 **图 1.3　官方架构：PX4 跑 uXRCE-DDS 客户端，Agent 把它转成标准 DDS，ROS2 侧看到的就是话题。**
 
@@ -246,7 +246,7 @@ prompt: |
   每一段只高亮该阶段对应的日志与状态文字，其余灰显，体现"逐步揭示"。
   右侧画简化四旋翼高度曲线（平—升—平—降），配色蓝灰，标注清晰。
 -->
-![图 1.4 首飞阶段](images/PLACEHOLDER-fig-ch01-flight-phases.png)
+![图 1.4 首飞阶段](../images/PLACEHOLDER-fig-ch01-flight-phases.png)
 
 **图 1.4　四个阶段，四组可以对着看的证据。**
 
@@ -498,7 +498,7 @@ how: |
   ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0
   截终端输出
 -->
-![图 1.5 故障现象](images/PLACEHOLDER-shot-ch01-no-topic.png)
+![图 1.5 故障现象](../images/PLACEHOLDER-shot-ch01-no-topic.png)
 
 **图 1.5　Agent 一停，话题立刻消失，节点只能空转。**
 

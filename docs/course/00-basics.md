@@ -107,7 +107,7 @@ prompt: |
   右侧三个小图分别示意：侧倾（左右桨差速）、低头（前后桨差速）、原地转向（顺逆组差速），各配一句中文说明。
   配色蓝灰，箭头清晰。
 -->
-![图 0.2 姿态三轴与差速控制](images/fig-00-attitude-axes.jpg)
+![图 0.2 姿态三轴与差速控制](../images/fig-00-attitude-axes.jpg)
 
 **图 0.2　三个姿态角各绕一条轴：Roll 绕前后轴、Pitch 绕左右轴、Yaw 绕竖直轴。**
 
@@ -142,7 +142,7 @@ prompt: |
   用两段标注对比：低速区标 "斜率小：油门不敏感"，高速区标 "斜率大：油门敏感"。
   配色蓝灰，坐标轴与标注清晰。
 -->
-![图 0.4 升力曲线](images/PLACEHOLDER-fig-ch00-lift-curve.png)
+![图 0.4 升力曲线](../images/PLACEHOLDER-fig-ch00-lift-curve.png)
 
 **图 0.4　升力随转速平方增长：低速区油门"迟钝"，高速区"敏感"。**
 
@@ -282,7 +282,7 @@ PX4 同一时刻只处于一种模式，常见的：
 触发条件例如：遥控信号丢失、电池过低、**Offboard 心跳/设定点流中断**。最后一条就是第 2 章"必须先预流、持续发心跳"的原因——流一断，PX4 判定外部控制器掉线，触发保护（课程配置下表现为拒绝切换或自动降落）。
 
 <!-- 官方图：PX4 用户指南《Controller Diagrams》，CC BY 4.0，已下载至本地 external/ -->
-![图 0.3 PX4 多旋翼控制架构](images/external/px4-mc-control-arch.jpg)
+![图 0.3 PX4 多旋翼控制架构](../images/external/px4-mc-control-arch.jpg)
 
 **图 0.3　PX4 官方控制架构：位置 → 速度 → 姿态 → 角速率 → 电机，逐层收窄。**
 

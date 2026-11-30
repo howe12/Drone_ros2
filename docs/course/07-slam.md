@@ -88,13 +88,13 @@ ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_lidar_2d_0 missio
 
 飞机飞正方形的同时，RViz 里的地图会一点点长出来。
 
-![2D 建图结果](images/14_e4_slam_map.png)
+![2D 建图结果](../images/14_e4_slam_map.png)
 
 **建出来的地图：白色是空闲、黑色是墙、灰色是未知区域。**
 
 飞行中的画面：
 
-![建图飞行](images/15_e4_slam_flight.png)
+![建图飞行](../images/15_e4_slam_flight.png)
 
 **飞机沿正方形飞行，激光扫过墙体，地图随之扩展。**
 
@@ -139,13 +139,13 @@ ros2 launch drone_sim point_lio.launch.py
 | 轨迹 | 3m 正方形完整复现 |
 | 配准点云 | **43808 点**，覆盖 walls 场景 |
 
-![LIO 建图结果](images/19_e5_lio_map.png)
+![LIO 建图结果](../images/19_e5_lio_map.png)
 
 **3D LIO 输出的点云地图：墙体被逐层拼出来。**
 
 3D 激光看到的场景：
 
-![3D 激光场景](images/20_e5_3d_lidar_scene.png)
+![3D 激光场景](../images/20_e5_3d_lidar_scene.png)
 
 **16 线激光扫过墙体——和 2D 的"一圈线"不同，这是立体的点。**
 

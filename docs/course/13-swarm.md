@@ -83,7 +83,7 @@ ros2 launch drone_sim swarm_cross.launch.py
 
 画面：
 
-![集群交叉](images/26_e9_swarm_cross.png)
+![集群交叉](../images/26_e9_swarm_cross.png)
 
 **三机在空域交叉——注意它们不在同一高度。**
 
@@ -227,7 +227,7 @@ prompt: |
   互不相交，各标一个四旋翼，标 "各走各的层"。
   配色蓝灰，箭头示航向。
 -->
-![图 13.1 同层与分层对比](images/PLACEHOLDER-fig-ch13-layered-cross.png)
+![图 13.1 同层与分层对比](../images/PLACEHOLDER-fig-ch13-layered-cross.png)
 
 **图 13.1　同层交叉靠斥力硬挤；高度分层让冲突在几何上不存在。**
 

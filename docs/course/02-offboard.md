@@ -92,7 +92,7 @@ how: |
   ros2 topic echo /x500_0/fmu/out/vehicle_status --fields arming_state nav_state
   在飞机起飞后截取终端输出
 -->
-![图 2.1 状态变化](images/PLACEHOLDER-shot-ch02-status-echo.png)
+![图 2.1 状态变化](../images/PLACEHOLDER-shot-ch02-status-echo.png)
 
 **图 2.1　飞行过程中的状态变化：解锁后 `arming_state` 变 2，切 Offboard 后 `nav_state` 变 14。**
 
@@ -182,7 +182,7 @@ prompt: |
   PX4 与 Gazebo 之间双向箭头标 "传感器数据 / 电机指令"。
   在节点旁用编号 1/2/3 标出三个动作顺序，并注明"预流 → 请求 Offboard → 解锁"。圆角矩形，蓝灰配色。
 -->
-![图 2.2 Offboard 控制闭环](images/PLACEHOLDER-fig-ch02-offboard-loop.png)
+![图 2.2 Offboard 控制闭环](../images/PLACEHOLDER-fig-ch02-offboard-loop.png)
 
 **为什么必须先预流？** 如果先发切模式命令、之后才开始发设定点，PX4 会发现"外部控制器没有持续给目标"，判定不安全，拒绝切换或触发 Offboard loss failsafe（掉线保护）。所以 `offboard_demo` 里有一句 `if self.tick > 20`——以 10Hz 计，就是先流满 2 秒。
 
@@ -205,7 +205,7 @@ PX4 本地坐标是 **NED**（North-East-Down，北-东-地）：**z 向下为�
 所以判断高度用 `alt()`，不要用 `pos.z` 直接比大小。
 
 <!-- 官方图：PX4-Autopilot 文档 docs/assets/advanced/ENU-NED.png，CC BY 4.0 -->
-![图 2.3 NED 与 ENU 坐标对比](images/external/px4-enu-ned.png)
+![图 2.3 NED 与 ENU 坐标对比](../images/external/px4-enu-ned.png)
 
 **图 2.3　官方画的 NED 与 ENU：同一个"上"，一个写成负数，一个写成正数。**
 
@@ -425,7 +425,7 @@ prompt: |
   从 TAKEOFF、CIRCLE 向下画虚线回到 INIT，标 "丢失 Offboard / 解锁 → 回 INIT"。
   配色蓝灰，转移条件文字清晰。
 -->
-![图 2.4 状态机](images/PLACEHOLDER-fig-ch02-state-machine.png)
+![图 2.4 状态机](../images/PLACEHOLDER-fig-ch02-state-machine.png)
 
 **图 2.4　最小节点内部的状态机：预流 → 切模式 → 解锁 → 飞 → 降落。**
 
@@ -456,7 +456,7 @@ how: |
   ps -o time -p <节点pid>; sleep 5; ps -o time -p <节点pid>   # 两次值相同即冻结
   截取终端输出
 -->
-![图 2.5 QoS 死锁现象](images/PLACEHOLDER-shot-ch02-qos-deadlock.png)
+![图 2.5 QoS 死锁现象](../images/PLACEHOLDER-shot-ch02-qos-deadlock.png)
 
 **修复**：改回 `BEST_EFFORT`。接口的 `QOS_PUB` 已固化正确配置。
 

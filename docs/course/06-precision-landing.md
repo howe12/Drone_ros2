@@ -98,13 +98,13 @@ ros2 run drone_sim aruco_precision_landing --ros-args -p camera_ns:=/x500_mono_c
 
 降落完成后的画面：
 
-![精准降落完成](images/16_e8_precision_landed.png)
+![精准降落完成](../images/16_e8_precision_landed.png)
 
 **落在靶标上：飞机（红/橙）压在靶标中心附近，肉眼几乎看不出偏移。**
 
 下视相机看到的样子：
 
-![下视相机画面](images/17_e8_camera_view.png)
+![下视相机画面](../images/17_e8_camera_view.png)
 
 **下视相机画面：黑白方格标记就是 ArUco，四角被检测器框出。**
 
@@ -279,7 +279,7 @@ prompt: |
   在每段之间用箭头标注，第 3 段旁标 "不旋转就会绕圈"。
   配色蓝灰，中文标注清晰。
 -->
-![图 6.1 伺服链路](images/PLACEHOLDER-fig-ch06-servo-chain.png)
+![图 6.1 伺服链路](../images/PLACEHOLDER-fig-ch06-servo-chain.png)
 
 **图 6.1　一次修正要过四段：像素误差、机体系映射、航向旋转、目标叠加。**
 

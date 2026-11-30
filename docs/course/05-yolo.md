@@ -71,7 +71,7 @@ ros2 topic hz /x500_mono_cam_0/camera/image_raw
 
 相机视角长这样：
 
-![相机原始视角](images/17_e8_camera_view.png)
+![相机原始视角](../images/17_e8_camera_view.png)
 
 **机载相机看到的画面：户外纹理地形，远处有可检测的物体。**
 
@@ -121,7 +121,7 @@ md5sum /tmp/f5.png /tmp/f105.png     # 两个哈希相同 = 画面没动，重�
 
 样本输出（本项目实测）：
 
-![YOLO 检测结果](images/18_e8_yolo_test.jpg)
+![YOLO 检测结果](../images/18_e8_yolo_test.jpg)
 
 **检测结果：`bus: 0.87`，另有 3 个 `person`。框上的数字是置信度。**
 
@@ -182,7 +182,7 @@ prompt: |
   在第 3 段上方用小框标 "infer_every_n=5 节流"；在第 4 段下方标 "conf=0.4 过滤"。
   配色蓝灰，箭头清晰。
 -->
-![图 5.1 检测链路](images/PLACEHOLDER-fig-ch05-detect-pipeline.png)
+![图 5.1 检测链路](../images/PLACEHOLDER-fig-ch05-detect-pipeline.png)
 
 **图 5.1　一张图从相机到决策要过四段：裸像素、重整、推理、决策。**
 

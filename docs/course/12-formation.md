@@ -94,7 +94,7 @@ ros2 run drone_sim formation_follower --ros-args \
 
 飞行画面：
 
-![双机编队](images/13_e3_formation.png)
+![双机编队](../images/13_e3_formation.png)
 
 **两架保持固定间隔飞行——不是一个在前一个在后，而是并排偏移。**
 

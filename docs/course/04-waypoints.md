@@ -64,7 +64,7 @@ ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_0 mission:=square
 
 打开 RViz（launch 会自动起），能看到一条闭合的方形轨迹和当前位置标记。
 
-![航点任务](images/08_e2_waypoint_mission.png)
+![航点任务](../images/08_e2_waypoint_mission.png)
 
 **RViz 里的方形轨迹和飞机当前位姿——飞完一圈能闭合，说明四个航点都到了。**
 
@@ -133,11 +133,11 @@ prompt: |
   右下 "figure8 8 字"（交叉一次，交叉点画虚线圈标 "注意：会经过同一点"）。
   每格左下角标起飞点小三角。坐标轴标 N（北，向上）与 E（东，向右）。配色蓝灰。
 -->
-![图 4.1 四种轨迹](images/PLACEHOLDER-fig-ch04-trajectories.png)
+![图 4.1 四种轨迹](../images/PLACEHOLDER-fig-ch04-trajectories.png)
 
 **图 4.1　四种内置轨迹：方形有角点、圆形连续、螺旋外扩、8 字会自我交叉。**
 
-![图 4.2 三种内置航线](images/ai-ch04-three-paths.jpg)
+![图 4.2 三种内置航线](../images/ai-ch04-three-paths.jpg)
 
 **图 4.2　三种内置航线在草地上的俯视形状：方形、圆形、螺旋。**
 
@@ -217,7 +217,7 @@ world.sdf
 | `windy` | 10 m/s 三轴风场 | 抗风鲁棒性 | ⚠️ 未验证 |
 | `indoor1` | 室内 | — | ❌ 已废弃（依赖 Classic 资产，gz 崩溃） |
 
-![walls 世界](images/09_scene_walls.png)
+![walls 世界](../images/09_scene_walls.png)
 
 **walls 世界：结构化墙体，SLAM 和避障实验都用它。**
 

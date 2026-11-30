@@ -88,7 +88,7 @@ ros2 run drone_sim vtol_demo --ros-args -p px4_ns:=/standard_vtol_0
 
 **空速 0.1 m/s 是什么概念**：比人走路还慢。固定翼在这个速度下**根本没有升力**——它是靠多旋翼的桨硬撑着"飘"过去的。
 
-![VTOL 固定翼段](images/25_e11_vtol_fw_flight.png)
+![VTOL 固定翼段](../images/25_e11_vtol_fw_flight.png)
 
 **VTOL 在空中——注意这是"过渡后"的画面，但飞机并没有真的进入前飞。**
 
@@ -357,7 +357,7 @@ prompt: |
   再在下排起点标 "且未发前向速度指令 → 空速 0.1 m/s < VT_ARSP_TRANS(10 m/s)"。
   配色蓝灰，时间轴清晰。
 -->
-![图 14.1 过渡时间线](images/PLACEHOLDER-fig-ch14-transition-timeline.png)
+![图 14.1 过渡时间线](../images/PLACEHOLDER-fig-ch14-transition-timeline.png)
 
 **图 14.1　demo 在 4 秒时认为过渡完成，而 PX4 要到 5 秒；这 1 秒的重叠区间里测到的不是巡航数据。**
 

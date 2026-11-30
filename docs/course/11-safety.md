@@ -170,7 +170,7 @@ if tilt > self.max_tilt and alt > 1.0:   # ⑥ 倾角过大 → LAND
 
 这个区分很重要：**在倾角 60° 的时候让它 RTL，等于让它以危险姿态飞更远。**
 
-![图 11.1 地理围栏是一个圆柱](images/ai-ch11-geofence.jpg)
+![图 11.1 地理围栏是一个圆柱](../images/ai-ch11-geofence.jpg)
 
 **图 11.1　地理围栏是一个竖直圆柱：水平方向限制半径，竖直方向另有上下限。**
 

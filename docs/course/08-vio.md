@@ -92,7 +92,7 @@ ros2 launch drone_sim vins_mono.launch.py
 
 相机看到的画面：
 
-![VIO 相机画面](images/23_e6_vio_camera.png)
+![VIO 相机画面](../images/23_e6_vio_camera.png)
 
 **VIO 的输入画面：有纹理的户外场景，理论上适合特征跟踪。**
 
@@ -126,7 +126,7 @@ GPS 在室内不可用。要定位，只剩"看"和"感觉"：
 
 所以单目 VIO **必须"动起来"才能初始化**，而且要有**足够的加速度激励**（不能只是匀速直线）。这就是为什么教程里总让你"先走个 8 字"。
 
-![图 8.1 VIO 特征点](images/ai-ch08-vio-features.jpg)
+![图 8.1 VIO 特征点](../images/ai-ch08-vio-features.jpg)
 
 **图 8.1　VIO 的特征点来自纹理丰富的表面：墙角、地面接缝处点最密，光滑白墙几乎提不出特征。**
 
