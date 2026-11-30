@@ -49,6 +49,7 @@ scenarios:
   # ---------------------------------------------------------------- L0 控制入门
   - id: ctrl.takeoff_hover_land
     level: L0
+    desc: 起飞到指定高度、悬停数十秒、自动降落并上锁。验证 offboard 心跳、解锁门控与高度控制。
     title: 起飞-悬停-降落
     model: gz_x500
     world: default
@@ -68,6 +69,7 @@ scenarios:
   # ---------------------------------------------------------------- L1 航点
   - id: ctrl.waypoint_square
     level: L1
+    desc: 按 YAML 航点飞一个正方形，检查每个航点的到位误差与总耗时。
     title: 正方形航点任务 + RViz 可视化
     model: gz_x500
     world: aruco
@@ -87,6 +89,7 @@ scenarios:
   # ---------------------------------------------------------------- L2 视觉
   - id: vision.yolo_detect
     level: L2
+    desc: 飞行中用 YOLO 检测画面里的行人与车辆，输出带框图像与检测计数。
     title: YOLO 目标检测（仿真内含人/车目标）
     model: gz_x500_mono_cam
     world: yolo_targets      # 专用世界: 3 辆车 + 3 个行人 (COCO 类别)
@@ -105,6 +108,7 @@ scenarios:
   # ---------------------------------------------------------------- L3 精准降落
   - id: vision.aruco_precision_landing
     level: L3
+    desc: 识别地面 ArUco 靶标，做视觉伺服下降，最后以靶标中心为基准精准降落。
     title: ArUco 识别 + 精准降落
     model: gz_x500_mono_cam_down
     world: aruco
@@ -124,6 +128,7 @@ scenarios:
   # ---------------------------------------------------------------- L4 SLAM
   - id: slam.lio_odometry
     level: L4
+    desc: 用 3D 激光 + IMU 做里程计（Point-LIO），不需要地图，输出高频位姿并与真值比对。
     title: 3D 激光惯性里程计 (Point-LIO)
     model: gz_x500_lidar_3d
     world: walls
@@ -145,6 +150,7 @@ scenarios:
   # ---------------------------------------------------------------- L5 规划/任务/安全
   - id: plan.obstacle_avoidance
     level: L5
+    desc: 用深度相机感知障碍，反应式绕行到目标点，检查最近接近距离与离障距离。
     title: 障碍场自动绕行到达目标
     model: gz_x500_depth
     world: e7_obstacles
@@ -166,6 +172,7 @@ scenarios:
 
   - id: mission.behavior_tree
     level: L5
+    desc: 用 py_trees 行为树编排起飞/航点/悬停/降落，检查各节点是否按序成功。
     title: 行为树任务编排 (XML 可配置)
     model: gz_x500
     world: aruco
@@ -185,6 +192,7 @@ scenarios:
 
   - id: safety.geofence
     level: L5
+    desc: 飞出电子围栏后触发电量/限高/限速保护，检查是否自动触发返航或降落。
     title: 地理围栏触发返航
     model: gz_x500
     world: walls
@@ -205,6 +213,7 @@ scenarios:
   # ---------------------------------------------------------------- L6 多机/集群/VTOL
   - id: multi.formation
     level: L6
+    desc: 双机编队跟随，检查队形保持误差。
     title: 双机编队跟随
     model: gz_x500
     world: aruco
@@ -225,6 +234,7 @@ scenarios:
 
   - id: swarm.cross_3uav
     level: L6
+    desc: 三机相向穿越，检查最小间距与到达率（当前未达标，作为故障案例）。
     title: 3 机交叉飞行互不碰撞
     model: gz_x500
     world: aruco
@@ -247,6 +257,7 @@ scenarios:
 
   - id: vtol.transition
     level: L6
+    desc: VTOL 垂直起飞 → 转固定翼 → 转回 → 垂直降落（当前固定翼段推力不足，未达标）。
     title: VTOL 垂直起飞→固定翼→转回→垂直降落
     model: gz_standard_vtol
     world: walls
@@ -266,6 +277,7 @@ scenarios:
   # ---------------------------------------------------------------- 研究型挑战 (不作作业)
   - id: vio.vins_mono
     level: L4
+    desc: 单目视觉惯性里程计（VINS-Fusion）在合成图像上的初始化与位姿输出（当前未跑通）。
     title: VINS-Fusion 单目视觉惯性里程计
     model: gz_x500_mono_cam
     world: baylands
@@ -283,6 +295,7 @@ scenarios:
 
   - id: slam.indoor_mapping
     level: L4
+    desc: 室内 20×20m 大厅飞方形巡检，用 slam_toolbox 建 2D 栅格地图并统计覆盖率。
     title: 室内 2D 建图（slam_toolbox，indoor_hall 20×20 m）
     model: gz_x500_lidar_2d
     world: indoor_hall
@@ -308,6 +321,7 @@ scenarios:
 
   - id: plan.indoor_navigation
     level: L5
+    desc: 室内场景从大厅中心自主导航到指定空地，绕开货架与托盘。
     title: 室内自主导航（避开家具飞到对角）
     model: gz_x500_depth
     world: indoor_hall

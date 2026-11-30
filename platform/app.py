@@ -207,6 +207,7 @@ def load_tiers():
         groups.setdefault(lv, []).append({
             'id': sc['id'],
             'title': sc.get('title', sc['id']),
+            'desc': sc.get('desc', ''),
             'world': sc.get('world', ''),
             'model': sc.get('model', ''),
             'status': sc.get('status', ''),
@@ -220,6 +221,102 @@ def load_tiers():
 # --------------------------------------------------------------------------
 # 环境：世界与模型清单
 # --------------------------------------------------------------------------
+def list_airframes():
+    """可选的仿真机型（gz_* 机架）。从 worlds/models 目录与 PX4 机架名推断。"""
+    names = set()
+    mdir = ROOT / 'third_party/XTDrone2/xtd2_gz_sim/models'
+    if mdir.is_dir():
+        for d in mdir.iterdir():
+            if d.is_dir() and d.name.startswith('x500'):
+                names.add('gz_' + d.name)
+    # 已知可用的常见机型（模型目录不一定齐全时也能选）
+    for extra in ('gz_x500', 'gz_x500_mono_cam', 'gz_x500_mono_cam_down',
+                  'gz_x500_depth', 'gz_x500_lidar_2d', 'gz_x500_lidar_3d',
+                  'gz_standard_vtol', 'gz_rc_cessna', 'gz_r1_rover'):
+        names.add(extra)
+    return sorted(names)
+
+
+def _run(cmd, timeout=10):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout or '') + (r.stderr or '')
+    except Exception as e:
+        return 1, str(e)
+
+
+def selfcheck():
+    """组件自检：把"能不能用"变成一份可读的清单"""
+    checks = []
+
+    def add(name, ok, detail='', hint=''):
+        checks.append({'name': name, 'ok': bool(ok), 'detail': detail, 'hint': hint})
+
+    # ROS
+    snap = bridge.snapshot()
+    add('ROS2 桥接', bridge.ok, bridge.err or '已订阅 PX4 遥测',
+        '需 source /opt/ros/humble/setup.bash 后启动平台')
+    add('PX4 遥测数据', bool(snap.get('data')),
+        (snap.get('ns') or '无') + (f" · {snap['data'].get('hz', 0)} Hz" if snap.get('data') else ''),
+        '先启动一个仿真（左上角「启动世界」）')
+
+    # Gazebo
+    rc, out = _run(['bash', '-lc', 'command -v gz && gz sim --version 2>/dev/null | head -1'])
+    add('Gazebo (gz)', rc == 0 and 'gz' in out, out.strip().splitlines()[-1] if out.strip() else '未找到',
+        '安装 Gazebo Harmonic；见 docs/ENVIRONMENTS.md')
+
+    # 补丁 0021（无头）
+    gl = ROOT / 'third_party/XTDrone2/xtd2_launch/xtd2_launch/utils/gazebo_launch.py'
+    has_headless = gl.exists() and 'DRONE_HEADLESS' in gl.read_text(errors='ignore')
+    add('无头模式支持(补丁 0021)', has_headless,
+        '已应用' if has_headless else '未应用',
+        'bash scripts/setup_workspace.sh 或手动 git apply patches/0021-*.patch')
+
+    # web_teleop
+    rc, out = _run(['bash', '-lc',
+                    'source /opt/ros/humble/setup.bash 2>/dev/null; '
+                    'source ros2_ws/install/setup.bash 2>/dev/null; '
+                    'ros2 pkg executables drone_sim 2>/dev/null | grep -c web_teleop'])
+    add('网页遥控节点 web_teleop', rc == 0 and out.strip().endswith('1'), out.strip()[-40:],
+        'colcon build --packages-select drone_sim')
+
+    # 前端资源
+    three = WEB / 'vendor/three.min.js'
+    add('前端 Three.js', three.exists(),
+        f'{round(three.stat().st_size/1024)} KB' if three.exists() else '缺失',
+        '重新拉取仓库或执行 scripts/fetch_three.sh')
+
+    # 世界与模型
+    worlds = list_worlds()
+    add('可用世界', len(worlds) > 0, f'{len(worlds)} 个', '检查 third_party/XTDrone2 是否已克隆')
+    models = list_models()
+    add('本地模型', models['local_count'] > 0, f"{models['local_count']} 个", '见 docs/ENVIRONMENTS.md')
+    add('Fuel 缓存', models['fuel']['count'] > 0,
+        f"{models['fuel']['count']} 个 / {models['fuel']['size_mb']} MB",
+        'baylands 等世界需要 Fuel 模型；scripts/fetch_fuel_models.sh')
+
+    # 显示与静默
+    xvfb = shutil.which('Xvfb') is not None
+    add('静默运行 (Xvfb)', xvfb, '已安装' if xvfb else '未安装',
+        '无桌面/需要静默时安装 Xvfb：sudo apt install xvfb')
+    add('显示 (DISPLAY)', bool(os.environ.get('DISPLAY')), os.environ.get('DISPLAY', '未设置'),
+        '本机桌面环境为 :0')
+
+    # 与命令行互不干扰
+    f = foreign_sim_count()
+    add('与命令行隔离', True,
+        (f'{f} 个外部仿真在跑（平台不会去动它们）' if f else '无外部仿真进程'),
+        '平台只管理自己启动的进程，停止时不会执行全局清理')
+
+    # 磁盘
+    st = shutil.disk_usage(str(ROOT))
+    free_gb = st.free / 1024**3
+    add('磁盘剩余', free_gb > 5, f'{free_gb:.0f} GB', '仿真与日志较占空间，建议留 20 GB')
+
+    return {'checks': checks, 'ok': all(c['ok'] for c in checks),
+            'passed': sum(1 for c in checks if c['ok']), 'total': len(checks)}
+
+
 def list_worlds():
     out = []
     for d in (ROOT / 'third_party/XTDrone2/xtd2_gz_sim/worlds',
@@ -295,6 +392,10 @@ class Job:
         with self.lock:
             if self.proc is not None and self.proc.poll() is None:
                 return False, '已有任务在运行，请先停止'
+            f = foreign_sim_count()
+            if f:
+                return False, (f'检测到 {f} 个非本平台启动的仿真进程（可能是你在命令行起的）。'
+                               f'本平台不会去杀它们，请先在命令行停止后再运行任务。')
             log = ROOT / 'logs/platform' / f'{scenario.replace(".", "_")}.log'
             log.parent.mkdir(parents=True, exist_ok=True)
             cmd = ['bash', str(ROOT / 'scripts/grade.sh'),
@@ -303,6 +404,7 @@ class Job:
                                          stdout=open(log, 'wb'),
                                          stderr=subprocess.STDOUT,
                                          start_new_session=True)
+            _mark_owned(self.proc)
             self.id = scenario
             self.log_path = str(log)
             self.started = time.time()
@@ -314,25 +416,90 @@ class Job:
             if self.proc is None or self.proc.poll() is not None:
                 self.proc = None
                 return False, '没有正在运行的任务'
-            try:
-                os.killpg(os.getpgid(self.proc.pid), 15)
-            except Exception:
-                try:
-                    self.proc.terminate()
-                except Exception:
-                    pass
+            _kill_owned(self.proc)
             self.proc = None
-            # 清理残留仿真进程
-            subprocess.run(['bash', str(ROOT / 'scripts/clean_sim.sh'), '--quiet'],
-                           cwd=str(ROOT), capture_output=True)
-            return True, '已停止并清理'
+            # 注意: 这里**不**调用 scripts/clean_sim.sh —— 那是全局清理,
+            # 会连用户自己在命令行起的仿真一起杀掉。只停自己的进程组。
+            return True, '已停止任务（未触碰其它进程）'
+
+
+# --------------------------------------------------------------------------
+# 进程归属：平台只管理**自己启动**的进程
+# --------------------------------------------------------------------------
+# 设计要求（用户明确提出的）：平台不得影响命令行启动的功能。
+# 所以：
+#   * 平台从不调用 scripts/clean_sim.sh（那是全局清理，会杀掉别人起的仿真）
+#   * 只对自己启动的进程组发信号（killpg 自己的孩子）
+#   * 启动前先检测"是否有非本平台的仿真在跑"，有就拒绝启动并说明原因
+OWNED_PIDS = set()
+
+
+def _mark_owned(proc):
+    if proc is not None:
+        OWNED_PIDS.add(proc.pid)
+
+
+def _kill_owned(proc, sig=15):
+    """只杀平台自己起的进程组"""
+    if proc is None:
+        return False
+    try:
+        os.killpg(os.getpgid(proc.pid), sig)
+        OWNED_PIDS.discard(proc.pid)
+        return True
+    except Exception:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+        return False
+
+
+_foreign_cache = {'v': 0, 't': 0.0}
+
+
+def foreign_sim_count(max_age=5.0):
+    now = time.time()
+    if now - _foreign_cache['t'] < max_age:
+        return _foreign_cache['v']
+    v = _foreign_sim_count_raw()
+    _foreign_cache.update(v=v, t=now)
+    return v
+
+
+def _foreign_sim_count_raw():
+    """统计**非本平台**的仿真进程数。
+    通过 /proc/<pid>/environ 读 DRONE_PLATFORM 标记，能精确区分：
+      - 平台起的：带 DRONE_PLATFORM=1
+      - 命令行起的：不带（用户自己跑的，平台一律不碰）
+    """
+    n = 0
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                cmd = f.read().decode('utf-8', 'ignore').replace('\x00', ' ')
+        except Exception:
+            continue
+        if not re.search(r'(gz sim|px4_sitl_default/bin/px4|MicroXRCEAgent)', cmd):
+            continue
+        marked = False
+        try:
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                marked = b'DRONE_PLATFORM=1' in f.read()
+        except Exception:
+            marked = False
+        if not marked:
+            n += 1
+    return n
 
 
 job = Job()
 
 # 子进程必须拿到 DISPLAY, 否则 Gazebo 以无窗口方式起来 -> 平台抓不到画面
 DISPLAY = os.environ.get('DISPLAY') or ':0'
-CHILD_ENV = dict(os.environ, DISPLAY=DISPLAY)
+CHILD_ENV = dict(os.environ, DISPLAY=DISPLAY, DRONE_PLATFORM='1')
 
 
 # --------------------------------------------------------------------------
@@ -355,7 +522,7 @@ async def mjpeg_stream(request, generator):
     return resp
 
 
-_wid_cache = {'wid': '', 't': 0.0}
+_wid_cache = {'wid': '', 't': 0.0, 'disp': ''}
 
 
 async def _find_gz_window(env):
@@ -364,7 +531,10 @@ async def _find_gz_window(env):
     堵死 —— 浏览器一打开页面就请求 /stream/gz, 结果所有 HTTP 请求全部挂起。
     """
     now = time.time()
-    if _wid_cache['wid'] and now - _wid_cache['t'] < 8:
+    disp = env.get('DISPLAY', '')
+    # 缓存必须按 DISPLAY 区分：静默模式跑在 :99，与桌面 :0 的窗口 id 无关
+    if (_wid_cache['wid'] and _wid_cache['disp'] == disp
+            and now - _wid_cache['t'] < 8):
         return _wid_cache['wid']
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -376,8 +546,67 @@ async def _find_gz_window(env):
     except Exception:
         wid = ''
     if wid:
-        _wid_cache.update(wid=wid, t=now)
+        _wid_cache.update(wid=wid, t=now, disp=disp)
     return wid
+
+
+CAM = {'yaw': 0.0, 'pitch': 26.0, 'dist': 16.0,
+       'focus': (0.0, 0.0, 0.0), 'follow': False}
+
+# 距离按"室内 20×20 m"标定：太远会跑到墙外，看到的是墙背面
+CAM_PRESETS = {
+    'top':   dict(yaw=0, pitch=80, dist=14),
+    'side':  dict(yaw=90, pitch=18, dist=9),
+    'front': dict(yaw=0, pitch=16, dist=9),
+    'reset': dict(yaw=0, pitch=24, dist=11),
+}
+
+
+async def _gz_camera(args):
+    """调用 tools/gz_camera.py（内部用 gz service 改 GUI 相机）"""
+    env = dict(os.environ, DISPLAY=sim.display or DISPLAY)
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, str(ROOT / 'tools/gz_camera.py'), *args,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=env)
+    out, _ = await asyncio.wait_for(proc.communicate(), timeout=12)
+    return proc.returncode == 0, (out or b'').decode()[-200:]
+
+
+def _apply_focus():
+    """跟随模式下：焦点落在无人机当前位置"""
+    if CAM['follow']:
+        snap = bridge.snapshot().get('data') or {}
+        if snap.get('x') is not None:
+            CAM['focus'] = (snap['x'], snap['y'], snap['z'])
+
+
+async def api_camera(request):
+    """网页拖拽/按钮 -> Gazebo 相机"""
+    d = await request.json()
+    action = d.get('action', 'orbit')
+    _apply_focus()
+    if action == 'preset':
+        p = CAM_PRESETS.get(d.get('preset', 'reset'), CAM_PRESETS['reset'])
+        CAM.update(p)
+        snap = bridge.snapshot().get('data') or {}
+        if snap.get('x') is not None:
+            CAM['focus'] = (snap['x'], snap['y'], max(0.5, snap['z']))
+    elif action == 'follow':
+        CAM['follow'] = bool(d.get('on', True))
+        _apply_focus()
+        name = (sim.ns or '/x500_0').lstrip('/')
+        ok, out = await _gz_camera(['follow', '--name', name])
+        return web.json_response({'ok': ok, 'msg': out, 'cam': CAM})
+    else:                                   # orbit: 相对拖动
+        CAM['yaw'] = (CAM['yaw'] + float(d.get('dyaw', 0))) % 360
+        CAM['pitch'] = max(-85.0, min(85.0, CAM['pitch'] + float(d.get('dpitch', 0))))
+        CAM['dist'] = max(2.0, min(80.0, CAM['dist'] * float(d.get('dscale', 1.0))))
+    fx, fy, fz = CAM['focus']
+    ok, out = await _gz_camera(['orbit', '--yaw', str(CAM['yaw']),
+                                '--pitch', str(CAM['pitch']),
+                                '--dist', str(CAM['dist']),
+                                '--focus', f'{fx},{fy},{fz}'])
+    return web.json_response({'ok': ok, 'msg': out, 'cam': CAM})
 
 
 class FrameHub:
@@ -439,7 +668,8 @@ class FrameHub:
 
     # ---------- 生产 ----------
     async def _producer(self):
-        env = dict(os.environ, DISPLAY=DISPLAY)
+        # 静默模式下抓的是 Xvfb 虚拟屏上的 Gazebo 窗口
+        env = dict(os.environ, DISPLAY=(sim.display if 'sim' in globals() else DISPLAY))
         while True:
             if not self.slots:
                 await asyncio.sleep(0.5)
@@ -450,7 +680,7 @@ class FrameHub:
                 continue
             cmd = ['ffmpeg', '-loglevel', 'error', '-nostdin', '-y',
                    '-f', 'x11grab', '-window_id', wid, '-framerate', '10',
-                   '-i', DISPLAY,
+                   '-i', env['DISPLAY'],
                    # 缩到 960 宽：单帧 107KB -> 72KB，细节仍够看清机体
                    '-vf', 'scale=960:-2',
                    '-f', 'mjpeg', '-q:v', '6', '-']
@@ -524,8 +754,11 @@ async def api_state(request):
         'job': job.status(),
         'sim': sim.status(),
         'stream': hub.stats(),
+        'foreign_sims': foreign_sim_count(),
+        'owned': len(OWNED_PIDS),
         'display': DISPLAY,
         'tiers': tiers,
+        'airframes': _cached('airframes', list_airframes, 120),
         'worlds': _cached('worlds', list_worlds, 60),
         'models': _cached('models', list_models, 60),
     })
@@ -535,12 +768,20 @@ async def ws_handler(request):
     ws = web.WebSocketResponse(heartbeat=20)
     await ws.prepare(request)
     try:
+        # 连上先发一次静态配置（世界/机型清单），之后只推动态数据
+        await ws.send_str(json.dumps({
+            'worlds': _cached('worlds', list_worlds, 60),
+            'airframes': _cached('airframes', list_airframes, 120),
+            'models': _cached('models', list_models, 60),
+        }, ensure_ascii=False))
         while not ws.closed:
             await ws.send_str(json.dumps({
                 'telemetry': bridge.snapshot(),
                 'job': job.status(),
                 'sim': sim.status(),
         'stream': hub.stats(),
+        'foreign_sims': foreign_sim_count(),
+        'owned': len(OWNED_PIDS),
             }, ensure_ascii=False))
             await asyncio.sleep(0.2)
     except (asyncio.CancelledError, ConnectionResetError):
@@ -573,21 +814,60 @@ class Sim:
         self.log = ''
         self.headless = False
         self.ns = ''
+        self.display = DISPLAY
+        self.xvfb = None
+        self.cam = None
 
     def status(self):
         alive = self.proc is not None and self.proc.poll() is None
         tz = self.teleop is not None and self.teleop.poll() is None
         return {'alive': alive, 'world': self.world, 'model': self.model,
-                'headless': self.headless, 'ns': self.ns, 'teleop': tz}
+                'headless': self.headless, 'ns': self.ns, 'teleop': tz,
+                'display': getattr(self, 'display', DISPLAY),
+                'silent': getattr(self, 'display', DISPLAY) != DISPLAY,
+                'cam': CAM, 'phase': ('starting' if alive and not tz else
+                                      ('running' if alive else 'stopped'))}
 
-    def start(self, world, model, headless=False, teleop=True):
+    def start(self, world, model, headless=False, teleop=True, silent=False):
         if self.proc is not None and self.proc.poll() is None:
             return False, f'仿真已在运行（{self.world}），先停止'
         if not re.fullmatch(r'[A-Za-z0-9_]+', world) or not re.fullmatch(r'[A-Za-z0-9_]+', model):
             return False, '世界/机型名非法'
+        # 不干扰命令行：若有非平台启动的仿真在跑，直接拒绝，而不是去清理它
+        f = foreign_sim_count()
+        if f:
+            return False, (f'检测到 {f} 个非本平台启动的仿真进程（可能是你在命令行起的）。'
+                           f'平台不会去动它们；请先在命令行停止，再从这里启动。')
         log = ROOT / 'logs/platform' / f'sim_{world}.log'
         log.parent.mkdir(parents=True, exist_ok=True)
         env = dict(CHILD_ENV)
+        self.display = DISPLAY
+        # 静默模式：把 Gazebo GUI 跑在 Xvfb 虚拟屏上 —— 桌面不弹窗，
+        # 但 GUI 与 /gui/* 服务都在，视角控制与抓帧照常工作。
+        if silent and not headless:
+            if shutil.which('Xvfb') is None:
+                return False, '静默模式需要 Xvfb，但系统未安装'
+            disp = ':99'
+            try:
+                # 已有 :99 就复用
+                rc, _ = _run(['bash', '-lc', f'ls /tmp/.X11-unix/X{disp[1:]} 2>/dev/null'])
+                if rc != 0:
+                    self.xvfb = subprocess.Popen(
+                        ['Xvfb', disp, '-screen', '0', '1280x1024x24'],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        start_new_session=True)
+                    await_ok = False
+                    for _ in range(20):
+                        time.sleep(0.3)
+                        if Path(f'/tmp/.X11-unix/X{disp[1:]}').exists():
+                            await_ok = True
+                            break
+                    if not await_ok:
+                        return False, 'Xvfb 启动失败'
+                self.display = disp
+                env['DISPLAY'] = disp
+            except Exception as e:
+                return False, f'Xvfb 启动异常: {e}'
         if headless:
             env['DRONE_HEADLESS'] = '1'        # 补丁 0021: gz sim -s（只跑物理, 不开 GUI）
         self.proc = subprocess.Popen(
@@ -595,6 +875,7 @@ class Sim:
             cwd=str(ROOT), env=env,
             stdout=open(log, 'wb'), stderr=subprocess.STDOUT,
             start_new_session=True)
+        _mark_owned(self.proc)
         self.world, self.model, self.log = world, model, str(log)
         self.headless = headless
         self.ns = '/' + (model[3:] if model.startswith('gz_') else model) + '_0'
@@ -608,29 +889,28 @@ class Sim:
                 cwd=str(ROOT), env=env,
                 stdout=open(tlog, 'wb'), stderr=subprocess.STDOUT,
                 start_new_session=True)
-        return True, (f'已启动仿真：{world} / {model}'
-                      + ('（无头）' if headless else '') + f'，遥控节点 {self.ns}')
+            _mark_owned(self.teleop)
+        mode = '无头' if headless else ('静默' if silent else '窗口')
+        return True, f'已启动仿真：{world} / {model}（{mode}），遥控节点 {self.ns}'
 
     def stop(self):
         if self.proc is None or self.proc.poll() is not None:
             self.proc = None
-            subprocess.run(['bash', str(ROOT / 'scripts/clean_sim.sh'), '--quiet'],
-                           cwd=str(ROOT), capture_output=True, env=CHILD_ENV)
-            return False, '没有正在运行的仿真（已清理残留）'
-        try:
-            os.killpg(os.getpgid(self.proc.pid), 15)
-        except Exception:
-            pass
+            return False, '没有正在运行的仿真'
+        _kill_owned(self.proc)
         self.proc = None
         if self.teleop is not None and self.teleop.poll() is None:
+            _kill_owned(self.teleop)
+        self.teleop = None
+        if getattr(self, 'xvfb', None) is not None:
             try:
-                os.killpg(os.getpgid(self.teleop.pid), 15)
+                os.killpg(os.getpgid(self.xvfb.pid), 15)
             except Exception:
                 pass
-        self.teleop = None
-        subprocess.run(['bash', str(ROOT / 'scripts/clean_sim.sh'), '--quiet'],
-                       cwd=str(ROOT), capture_output=True, env=CHILD_ENV)
-        return True, '已停止仿真并清理'
+            self.xvfb = None
+        self.display = DISPLAY
+        # 不调用 clean_sim.sh：只停自己的进程组，保持与命令行互不干扰
+        return True, '已停止仿真（未触碰其它进程）'
 
 
 sim = Sim()
@@ -640,7 +920,8 @@ async def api_sim_start(request):
     data = await request.json()
     ok, msg = sim.start(data.get('world', 'aruco'), data.get('model', 'gz_x500_mono_cam'),
                         headless=bool(data.get('headless', False)),
-                        teleop=bool(data.get('teleop', True)))
+                        teleop=bool(data.get('teleop', True)),
+                        silent=bool(data.get('silent', True)))
     return web.json_response({'ok': ok, 'msg': msg}, status=200 if ok else 409)
 
 
@@ -659,6 +940,14 @@ async def api_cmd(request):
     ok, msg = bridge.send_cmd(ns, payload)
     return web.json_response({'ok': ok, 'msg': msg, 'ns': ns},
                              status=200 if ok else 503)
+
+
+async def api_models_airframe(request):
+    return web.json_response({'models': list_airframes()})
+
+
+async def api_selfcheck(request):
+    return web.json_response(selfcheck())
 
 
 async def api_worlds(request):
@@ -701,6 +990,9 @@ def main():
         web.post('/api/sim/start', api_sim_start),
         web.post('/api/sim/stop', api_sim_stop),
         web.post('/api/cmd', api_cmd),
+        web.post('/api/camera', api_camera),
+        web.get('/api/selfcheck', api_selfcheck),
+        web.get('/api/airframes', api_models_airframe),
         web.get('/ws', ws_handler),
         web.get('/stream/gz', stream_gz),
         web.get('/stream/cam', stream_cam),

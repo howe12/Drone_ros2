@@ -13,40 +13,42 @@
     <span id="conn" class="pill pill-off">未连接</span>
     <span id="ns" class="pill">-</span>
     <span id="hz" class="pill">0 Hz</span>
-    <span id="stream" class="pill">流 - fps</span>
+    <span id="stream" class="pill">流 -</span>
+    <button id="btn-check" class="tab">自检</button>
   </div>
 </header>
 
 <main>
-  <!-- 左上：仿真画面 -->
   <section class="card view">
     <div class="card-hd">
-      <h2>仿真画面</h2>
+      <h2>仿真画面 <small id="sim-state" class="muted">未启动</small></h2>
       <div class="tabs">
         <button class="tab active" data-src="/stream/gz">Gazebo 窗口</button>
         <button class="tab" data-src="/stream/cam?topic=/x500_mono_cam_0/camera/image_raw">机载相机</button>
         <button class="tab" id="btn-shot">截图</button>
-        <select id="sel-world" class="tab" title="选择世界"></select>
-        <button class="tab" id="btn-sim">启动世界</button>
-        <button class="tab danger" id="btn-sim-stop">停</button>
+        <span class="sep"></span>
+        <button class="tab cam" data-preset="follow">跟随</button>
+        <button class="tab cam" data-preset="front">前视</button>
+        <button class="tab cam" data-preset="side">侧视</button>
+        <button class="tab cam" data-preset="top">俯视</button>
+        <button class="tab cam" data-preset="reset">复位</button>
       </div>
     </div>
-    <div class="stage">
-      <img id="feed" alt="仿真画面（未启动仿真时为空）">
+    <div class="stage" id="stage">
+      <img id="feed" alt="">
       <div id="feed-hint" class="hint">
-        没有画面？先启动一个场景（下方任务区），或运行<br>
-        <code>bash scripts/run_simulation.sh xtd2 gz_x500 indoor_hall</code>
+        画面为空：先在下方「仿真控制」点「启动仿真」<br>
+        <span class="muted">启动后可在画面上拖拽旋转视角、滚轮缩放</span>
       </div>
     </div>
   </section>
 
-  <!-- 右上：3D 数据视图 -->
   <section class="card view3d">
     <div class="card-hd">
       <h2>三维数据视图 <small>Three.js · 位姿/轨迹</small></h2>
       <div class="tabs">
-        <button class="tab active" id="btn-follow">跟随</button>
-        <button class="tab" id="btn-reset">复位</button>
+        <button class="tab active" id="btn-follow3d">跟随</button>
+        <button class="tab" id="btn-reset3d">复位</button>
       </div>
     </div>
     <div id="three" class="stage3d"></div>
@@ -58,10 +60,45 @@
     </div>
   </section>
 
-  <!-- 左下：任务梯度 -->
+  <section class="card ctrl">
+    <div class="card-hd"><h2>仿真控制</h2></div>
+    <div class="ctrlbar">
+      <label>世界 <select id="sel-world"></select></label>
+      <label>机型 <select id="sel-model"></select></label>
+      <label class="chk"><input type="checkbox" id="chk-silent" checked> 静默运行</label>
+      <button id="btn-sim" class="tab primary">启动仿真</button>
+    </div>
+    <div class="card-hd"><h2>手动控制 <small id="teleop-hint" class="muted">启动仿真后可用</small></h2></div>
+    <div class="manual">
+      <div class="pad">
+        <button class="key" data-dir="fwd">W<small>前</small></button>
+        <div class="row">
+          <button class="key" data-dir="left">A<small>左</small></button>
+          <button class="key" data-dir="back">S<small>后</small></button>
+          <button class="key" data-dir="right">D<small>右</small></button>
+        </div>
+        <div class="row">
+          <button class="key" data-dir="up">R<small>升</small></button>
+          <button class="key stop" data-dir="stop">␣<small>停</small></button>
+          <button class="key" data-dir="down">F<small>降</small></button>
+        </div>
+      </div>
+      <div class="actions">
+        <label>起飞高度 <input type="number" id="alt" value="2.0" step="0.5" min="0.5" max="8"> m</label>
+        <div class="row">
+          <button class="tab primary" id="btn-takeoff">起飞</button>
+          <button class="tab" id="btn-land">降落</button>
+        </div>
+        <label>速度 <input type="range" id="speed" min="0.2" max="1.5" step="0.1" value="0.8">
+          <span id="speed-v">0.8</span> m/s</label>
+        <p class="muted small">按住方向键连续飞，松开即停。1.5 s 无指令会自动悬停（安全保护）。</p>
+      </div>
+    </div>
+  </section>
+
   <section class="card tasks">
     <div class="card-hd">
-      <h2>任务梯度</h2>
+      <h2>任务梯度 <small class="muted">L0→L6 由易到难，点卡片运行一次判定</small></h2>
       <div class="tabs" id="tiers"></div>
       <button class="tab danger" id="btn-stop">停止任务</button>
     </div>
@@ -72,7 +109,6 @@
     </div>
   </section>
 
-  <!-- 右下：遥测 + 环境 -->
   <section class="card side">
     <div class="card-hd"><h2>实时参数</h2></div>
     <div class="kv" id="kv">
@@ -91,11 +127,17 @@
       <div id="world-list" class="chips"></div>
       <div class="env-row"><b>本地模型</b><span id="v-models">-</span></div>
       <div class="env-row"><b>Fuel 缓存</b><span id="v-fuel">-</span></div>
-      <p class="muted small">点世界名可复制启动命令；新增模型放进
-        <code>third_party/XTDrone2/xtd2_gz_sim/models/</code>（见 docs/ENVIRONMENTS.md）。</p>
+      <p class="muted small">点世界名可复制启动命令；新增模型见 docs/ENVIRONMENTS.md。</p>
     </div>
   </section>
 </main>
+
+<div id="modal" class="modal">
+  <div class="modal-box">
+    <div class="modal-hd"><h2>组件自检</h2><button class="tab" id="modal-close">关闭</button></div>
+    <div id="check-list" class="check-list"></div>
+  </div>
+</div>
 
 <script src="/static/vendor/three.min.js"></script>
 <script src="/static/app.js"></script>

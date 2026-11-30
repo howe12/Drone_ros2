@@ -2,15 +2,34 @@
  * 职责分工（重要）：
  *   - 仿真画面 = Gazebo 窗口的 MJPEG（真实世界，由 Gazebo 渲染）
  *   - 三维视图 = Three.js 渲染的**数据**（位姿/轨迹/目标），不是世界的替身
- * 把两者混为一谈会误导使用者：Three.js 没有物理与 Gazebo 材质。
+ *   - 视角控制 = 拖拽/滚轮 -> /api/camera -> gz 相机服务（真正转动 Gazebo 的相机）
+ * 把"数据视图"当成世界的替身会误导使用者：Three.js 没有物理与 Gazebo 材质。
  */
 'use strict';
+
+// 把脚本错误显示在页面上（否则前端出错时页面只是"没数据"，很难排查）
+window.addEventListener('unhandledrejection', (e) => {
+  const d = document.createElement('div');
+  d.className = 'toast';
+  d.style.background = '#5c2b30';
+  d.textContent = 'Promise 未处理: ' + (e.reason && (e.reason.message || e.reason));
+  document.body.appendChild(d);
+});
+window.addEventListener('error', (e) => {
+  const d = document.createElement('div');
+  d.className = 'toast';
+  d.style.background = '#5c2b30';
+  d.textContent = 'JS 错误: ' + (e.message || e.error) + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno;
+  document.body.appendChild(d);
+});
 
 const $ = (s) => document.querySelector(s);
 const f2 = (v, n = 2) => (v === undefined || v === null || Number.isNaN(v))
   ? '-' : Number(v).toFixed(n);
 
 let followDrone = true;
+let simState = { alive: false };
+let lastTele = null;
 let currentTier = null;
 let lastTrajLen = 0;
 
@@ -37,12 +56,52 @@ function bindFeed() {
       feed.src = btn.dataset.src + (btn.dataset.src.includes('?') ? '&' : '?') + 't=' + Date.now();
     };
   });
+  // 拖拽 = 转 Gazebo 相机；滚轮 = 缩放
+  let drag = false, px = 0, py = 0, acc = { dyaw: 0, dpitch: 0 }, timer = null;
+  const stage = $('#stage');
+  stage.addEventListener('mousedown', (e) => {
+    if (e.target.tagName !== 'IMG') return;
+    drag = true; px = e.clientX; py = e.clientY; stage.classList.add('grabbing');
+  });
+  window.addEventListener('mouseup', () => {
+    drag = false; stage.classList.remove('grabbing');
+    if (timer) { clearInterval(timer); timer = null; }
+    if (acc.dyaw || acc.dpitch) { postCam({ dyaw: acc.dyaw, dpitch: acc.dpitch }); acc = { dyaw: 0, dpitch: 0 }; }
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!drag) return;
+    acc.dyaw += (e.clientX - px) * 0.35;
+    acc.dpitch += (e.clientY - py) * 0.25;
+    px = e.clientX; py = e.clientY;
+    if (!timer) timer = setInterval(() => {
+      if (!acc.dyaw && !acc.dpitch) return;
+      postCam({ dyaw: acc.dyaw, dpitch: acc.dpitch });
+      acc = { dyaw: 0, dpitch: 0 };
+    }, 120);
+  });
+  stage.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    postCam({ dscale: e.deltaY > 0 ? 1.12 : 0.9 });
+  }, { passive: false });
+  document.querySelectorAll('.tab.cam').forEach((b) => {
+    b.onclick = () => postCam({ action: 'preset', preset: b.dataset.preset });
+  });
+
   $('#btn-shot').onclick = () => {
     const a = document.createElement('a');
     a.href = feed.src;
     a.download = 'drone_snapshot.jpg';
     a.click();
   };
+}
+
+async function postCam(body) {
+  try {
+    await fetch('/api/camera', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'orbit', ...body }),
+    });
+  } catch (e) { /* 仿真未启动时忽略 */ }
 }
 
 /* --------------------------------------------------------------- Three.js */
@@ -190,6 +249,7 @@ function renderTelemetry(t) {
   $('#v-att').textContent = `${deg(d.roll)} / ${deg(d.pitch)} / ${deg(d.yaw)}`;
   $('#v-ekf').textContent = (d.xy_valid && d.z_valid) ? 'xy✓ z✓' : `xy${d.xy_valid ? '✓' : '✗'} z${d.z_valid ? '✓' : '✗'}`;
   $('#v-pos').textContent = `${f2(d.x, 1)}, ${f2(d.y, 1)}, ${f2(d.z, 1)}`;
+  lastTele = d;
 
   three.update(d);
 }
@@ -224,6 +284,7 @@ function renderTasks(tier) {
     const el = document.createElement('div');
     el.className = 'task';
     el.innerHTML = `<div class="t">${it.title}</div>
+      <div class="d">${it.desc || ''}</div>
       <div class="m">${it.world} · ${it.model}</div>
       <div class="s s-${it.status}">${it.status} · ${it.metrics.slice(0, 2).join(' / ')}</div>`;
     el.onclick = () => runTask(it);
@@ -232,7 +293,7 @@ function renderTasks(tier) {
 }
 
 async function runTask(it) {
-  const ok = confirm(`启动任务：${it.title}\n场景：${it.id}\n\n会启动仿真并执行一次判定，约 3–5 分钟。继续？`);
+  const ok = confirm(`运行判定：${it.title}\n\n${it.desc || ''}\n\n场景 ${it.id}，约 3–5 分钟。继续？`);
   if (!ok) return;
   const r = await fetch('/api/job', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -241,20 +302,135 @@ async function runTask(it) {
   if (!r.ok) alert(r.msg);
 }
 
+/* ------------------------------------------------------------ 手动控制 */
+const DIRS = { fwd: [1, 0, 0], back: [-1, 0, 0], left: [0, 1, 0], right: [0, -1, 0],
+               up: [0, 0, -1], down: [0, 0, 1], stop: [0, 0, 0] };
+let held = null, holdTimer = null;
+
+async function postCmd(payload) {
+  try {
+    await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ cmd: payload }) });
+  } catch (e) { /* ignore */ }
+}
+
+function sendVel(dir) {
+  const d = DIRS[dir] || DIRS.stop;
+  const speed = parseFloat($('#speed').value || '0.8');
+  const yaw = (lastTele && lastTele.yaw) || 0;
+  const fx = Math.cos(yaw), fy = Math.sin(yaw);
+  const rx = -Math.sin(yaw), ry = Math.cos(yaw);
+  let vx = d[0] * fx + d[1] * rx, vy = d[0] * fy + d[1] * ry, vz = d[2];
+  const n = Math.hypot(vx, vy);
+  if (n > 1e-6) { vx = vx / n * speed; vy = vy / n * speed; }
+  if (dir === 'up' || dir === 'down') { vx = 0; vy = 0; vz = d[2] * Math.min(speed, 0.6); }
+  postCmd({ cmd: 'vel', vx, vy, vz, yaw_rate: 0 });
+}
+
+function bindManual() {
+  const start = (dir) => {
+    held = dir; sendVel(dir);
+    if (holdTimer) clearInterval(holdTimer);
+    if (dir !== 'stop') holdTimer = setInterval(() => sendVel(dir), 200);
+  };
+  const end = () => {
+    if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
+    if (held) { postCmd({ cmd: 'vel', vx: 0, vy: 0, vz: 0 }); held = null; }
+  };
+  document.querySelectorAll('.key').forEach((b) => {
+    const dir = b.dataset.dir;
+    b.addEventListener('mousedown', (e) => { e.preventDefault(); start(dir); });
+    b.addEventListener('mouseup', end);
+    b.addEventListener('mouseleave', () => { if (held === dir) end(); });
+  });
+  $('#btn-takeoff').onclick = () => {
+    const alt = parseFloat($('#alt').value || '2');
+    postCmd({ cmd: 'takeoff', alt }); toast(`起飞到 ${alt} m`);
+  };
+  $('#btn-land').onclick = () => { postCmd({ cmd: 'land' }); toast('降落'); };
+  $('#speed').oninput = () => { $('#speed-v').textContent = $('#speed').value; };
+  const KMAP = { KeyW: 'fwd', KeyS: 'back', KeyA: 'left', KeyD: 'right',
+                 KeyR: 'up', KeyF: 'down', Space: 'stop' };
+  addEventListener('keydown', (e) => {
+    const d = KMAP[e.code];
+    if (!d || e.repeat) return;
+    if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+    e.preventDefault(); start(d);
+  });
+  addEventListener('keyup', (e) => { if (KMAP[e.code]) end(); });
+}
+
+/* ---------------------------------------------------------------- 自检 */
+async function showSelfcheck() {
+  $('#modal').classList.add('show');
+  $('#check-list').innerHTML = '<div class="muted">检查中…</div>';
+  const d = await fetch('/api/selfcheck').then((r) => r.json()).catch(() => null);
+  if (!d || !d.checks) { $('#check-list').innerHTML = '<div class="bad">自检接口失败</div>'; return; }
+  const head = `<div class="check-head">${d.passed}/${d.total} 项通过</div>`;
+  const rows = d.checks.map((c) => `
+    <div class="check-row ${c.ok ? 'ok' : 'bad'}">
+      <span class="mark">${c.ok ? '✓' : '✗'}</span>
+      <span class="name">${c.name}</span>
+      <span class="detail">${c.detail || ''}</span>
+      ${c.ok ? '' : `<span class="hint">${c.hint || ''}</span>`}
+    </div>`).join('');
+  $('#check-list').innerHTML = head + rows;
+}
+
 /* ------------------------------------------------------------------ 状态 */
 function renderJob(j) {
+  if (!j) return;
   const el = $('#job-state');
   el.textContent = j.alive ? `运行中 ${j.id} (${j.elapsed}s)` : (j.id ? `已结束 ${j.id}` : '空闲');
   el.className = 'pill ' + (j.alive ? 'pill-run' : 'pill-off');
   $('#job-log').textContent = (j.tail || []).join('\n');
 }
 
-function renderSim(sim) {
+function renderSim(s) {
   const el = $('#conn');
-  if (!sim) return;
-  // sim 状态仅在空闲时提示，不影响遥测连接状态显示
-  if (sim.alive) document.body.dataset.sim = sim.world || '';
-  else delete document.body.dataset.sim;
+  if (!s) return;
+  simState = s;
+  const st = $('#sim-state'), btn = $('#btn-sim');
+  const running = !!s.alive;
+  if (running) {
+    st.textContent = `运行中 · ${s.world} / ${s.model}` + (s.silent ? ' · 静默' : '');
+    st.className = 'muted ok';
+    btn.textContent = '停止仿真'; btn.className = 'tab danger';
+  } else {
+    st.textContent = '未启动'; st.className = 'muted';
+    btn.textContent = '启动仿真'; btn.className = 'tab primary';
+  }
+  btn.disabled = false;
+  $('#teleop-hint').textContent = (running && s.teleop) ? '可用（WASD / RF / 空格）' : '启动仿真后可用';
+}
+
+async function toggleSim() {
+  const btn = $('#btn-sim');
+  if (simState.alive) {
+    btn.disabled = true;
+    const r = await fetch('/api/sim/stop', { method: 'POST' }).then((x) => x.json());
+    toast(r.msg); btn.disabled = false; return;
+  }
+  btn.disabled = true; btn.textContent = '启动中…';
+  const r = await fetch('/api/sim/start', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ world: $('#sel-world').value, model: $('#sel-model').value,
+                           silent: $('#chk-silent').checked }),
+  }).then((x) => x.json()).catch((e) => ({ ok: false, msg: String(e) }));
+  toast(r.msg);
+  if (r.ok) {
+    let n = 0;
+    const t = setInterval(() => { n++; setFeed(streamSrc); if (n > 12) clearInterval(t); }, 8000);
+  }
+  btn.disabled = false;
+}
+
+function toast(msg) {
+  if (!msg) return;
+  const el = document.createElement('div');
+  el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
 }
 
 function renderStream(st) {
@@ -298,11 +474,11 @@ function renderEnv(s) {
 async function boot() {
   bindFeed();
   three.init($('#three'));
-  $('#btn-follow').onclick = (e) => {
+  $('#btn-follow3d').onclick = (e) => {
     followDrone = !followDrone;
     e.target.classList.toggle('active', followDrone);
   };
-  $('#btn-reset').onclick = () => three.reset();
+  $('#btn-reset3d').onclick = () => three.reset();
   // 世界选择 + 启停交互式仿真
   const sel = $('#sel-world');
   $('#btn-sim').onclick = async () => {
@@ -315,11 +491,6 @@ async function boot() {
     alert(r.msg);
     if (r.ok) setTimeout(() => { $('#feed').src = '/stream/gz?t=' + Date.now(); }, 4000);
   };
-  $('#btn-sim-stop').onclick = async () => {
-    const r = await fetch('/api/sim/stop', { method: 'POST' }).then((x) => x.json());
-    alert(r.msg);
-  };
-
   $('#btn-stop').onclick = async () => {
     const r = await fetch('/api/job/stop', { method: 'POST' }).then((x) => x.json());
     alert(r.msg);
@@ -336,15 +507,29 @@ async function boot() {
   }
 
   // WebSocket 实时更新（断开自动重连）
+  // 机型下拉兜底：即使首帧缺失也补上
+  if (!$('#sel-model').dataset.filled) {
+    fetch('/api/airframes').then((r) => r.json()).then((d) => {
+      const sel = $('#sel-model');
+      if (sel && !sel.dataset.filled && (d.models || []).length) {
+        sel.innerHTML = d.models.map((m) => `<option value="${m}">${m}</option>`).join('');
+        sel.dataset.filled = '1';
+        if (d.models.includes('gz_x500_mono_cam')) sel.value = 'gz_x500_mono_cam';
+      }
+    }).catch(() => {});
+  }
+
   let ws;
   const connect = () => {
     ws = new WebSocket(`ws://${location.host}/ws`);
     ws.onmessage = (e) => {
       const m = JSON.parse(e.data);
-      renderTelemetry(m.telemetry);
-      renderJob(m.job);
-      renderSim(m.sim);
-      renderStream(m.stream);
+      if (m.telemetry) renderTelemetry(m.telemetry);
+      if (m.job) renderJob(m.job);
+      if (m.sim) renderSim(m.sim);
+      if (m.stream) renderStream(m.stream);
+      // 首帧带静态配置（世界/机型/模型）；/api/state 若因慢未填充，这里补一次
+      if (m.worlds || m.airframes || m.models) renderEnv(m);
     };
     ws.onclose = () => setTimeout(connect, 1500);
     ws.onerror = () => ws.close();
