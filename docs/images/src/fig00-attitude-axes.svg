@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="1024" viewBox="0 0 1536 1024">
+<rect width="1536" height="1024" fill="#ffffff"/>
+<line x1="520" y1="190" x2="520" y2="850" stroke="#8aa4bd" stroke-width="4" stroke-dasharray="12 10"/>
+<line x1="190" y1="520" x2="850" y2="520" stroke="#8aa4bd" stroke-width="4" stroke-dasharray="12 10"/>
+<path d="M 520 190 l -13 -22 l 26 0 Z" fill="#8aa4bd"/>
+<path d="M 520 850 l -13 22 l 26 0 Z" fill="#8aa4bd"/>
+<path d="M 190 520 l -22 -13 l 0 26 Z" fill="#8aa4bd"/>
+<path d="M 850 520 l 22 -13 l 0 26 Z" fill="#8aa4bd"/>
+<circle cx="520" cy="520" r="78" fill="#eef4fa" stroke="#2f4f6f" stroke-width="5"/>
+<line x1="520" y1="520" x2="385.6" y2="385.6" stroke="#2f4f6f" stroke-width="18" stroke-linecap="round"/>
+<line x1="520" y1="520" x2="654.4" y2="385.6" stroke="#2f4f6f" stroke-width="18" stroke-linecap="round"/>
+<line x1="520" y1="520" x2="385.6" y2="654.4" stroke="#2f4f6f" stroke-width="18" stroke-linecap="round"/>
+<line x1="520" y1="520" x2="654.4" y2="654.4" stroke="#2f4f6f" stroke-width="18" stroke-linecap="round"/>
+<circle cx="385.6497115745559" cy="385.649711574556" r="26.0" fill="#dbe6f2" stroke="#2f4f6f" stroke-width="3"/>
+<circle cx="385.6497115745559" cy="385.649711574556" r="7" fill="#2f4f6f"/>
+<line x1="338.0" y1="360.3" x2="433.3" y2="411.0" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<line x1="433.3" y1="411.0" x2="338.0" y2="360.3" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<path d="M 464.6 356.9 A 84 84 0 1 0 414.4 306.7" fill="none" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><path d="M 414.4 306.7 L 426.6 311.2 L 423.2 320.6 Z" fill="#2f6fb0"/>
+<text x="292" y="302" font-family="Noto Sans CJK SC, sans-serif" font-size="34" font-weight="600" fill="#1f3550" text-anchor="middle">M1</text>
+<circle cx="654.350288425444" cy="385.6497115745559" r="26.0" fill="#dbe6f2" stroke="#2f4f6f" stroke-width="3"/>
+<circle cx="654.350288425444" cy="385.6497115745559" r="7" fill="#2f4f6f"/>
+<line x1="606.7" y1="360.3" x2="702.0" y2="411.0" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<line x1="702.0" y1="411.0" x2="606.7" y2="360.3" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<path d="M 575.4 356.9 A 84 84 0 1 1 625.6 464.6" fill="none" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><path d="M 625.6 464.6 L 637.8 469.0 L 634.4 478.4 Z" fill="#2f6fb0"/>
+<text x="748" y="302" font-family="Noto Sans CJK SC, sans-serif" font-size="34" font-weight="600" fill="#1f3550" text-anchor="middle">M2</text>
+<circle cx="385.649711574556" cy="654.350288425444" r="26.0" fill="#dbe6f2" stroke="#2f4f6f" stroke-width="3"/>
+<circle cx="385.649711574556" cy="654.350288425444" r="7" fill="#2f4f6f"/>
+<line x1="338.0" y1="629.0" x2="433.3" y2="679.7" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<line x1="433.3" y1="679.7" x2="338.0" y2="629.0" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<path d="M 306.7 625.6 A 84 84 0 1 1 356.9 733.3" fill="none" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><path d="M 356.9 733.3 L 369.1 737.7 L 365.7 747.1 Z" fill="#2f6fb0"/>
+<text x="292" y="758" font-family="Noto Sans CJK SC, sans-serif" font-size="34" font-weight="600" fill="#1f3550" text-anchor="middle">M3</text>
+<circle cx="654.350288425444" cy="654.350288425444" r="26.0" fill="#dbe6f2" stroke="#2f4f6f" stroke-width="3"/>
+<circle cx="654.350288425444" cy="654.350288425444" r="7" fill="#2f4f6f"/>
+<line x1="606.7" y1="629.0" x2="702.0" y2="679.7" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<line x1="702.0" y1="679.7" x2="606.7" y2="629.0" stroke="#4a6f92" stroke-width="15" stroke-linecap="round"/>
+<path d="M 733.3 625.6 A 84 84 0 1 0 683.1 575.4" fill="none" stroke="#2f6fb0" stroke-width="4" stroke-linecap="round"/><path d="M 683.1 575.4 L 695.3 579.9 L 691.9 589.3 Z" fill="#2f6fb0"/>
+<text x="748" y="758" font-family="Noto Sans CJK SC, sans-serif" font-size="34" font-weight="600" fill="#1f3550" text-anchor="middle">M4</text>
+<circle cx="520" cy="520" r="30" fill="none" stroke="#c0504d" stroke-width="5"/>
+<circle cx="520" cy="520" r="9" fill="#c0504d"/>
+<line x1="554" y1="554" x2="716" y2="670" stroke="#c0504d" stroke-width="3"/>
+<text x="724" y="696" font-family="Noto Sans CJK SC, sans-serif" font-size="29" font-weight="600" fill="#c0504d">Yaw 偏航轴（⊥ 纸面）</text>
+<text x="520" y="160" font-size="36" fill="#1f3550" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-weight="600">Roll 横滚轴</text>
+<text x="190" y="566" font-size="36" fill="#1f3550" text-anchor="start" font-family="Noto Sans CJK SC, sans-serif" font-weight="600">Pitch 俯仰轴</text>
+<text x="520" y="942" font-size="28" fill="#5b7a99" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-weight="600">俯视图：机头朝上</text>
+<g transform="translate(1080,170)">
+<line x1="-140" y1="76" x2="140" y2="76" stroke="#cfdae6" stroke-width="3"/>
+<g transform="rotate(-16)">
+<rect x="-96" y="-13" width="192" height="26" rx="13" fill="#eef4fa" stroke="#2f4f6f" stroke-width="4"/>
+<ellipse cx="-112" cy="-4" rx="42" ry="9" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="-112" y1="-13" x2="-112" y2="-4" stroke="#2f4f6f" stroke-width="6"/>
+<ellipse cx="112" cy="-4" rx="42" ry="9" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="112" y1="-13" x2="112" y2="-4" stroke="#2f4f6f" stroke-width="6"/>
+<path d="M -112 -30 l 0 -46" stroke="#2f6fb0" stroke-width="5"/>
+<path d="M -112 -76 l -9 14 l 18 0 Z" fill="#2f6fb0"/>
+<path d="M 112 -30 l 0 -22" stroke="#2f6fb0" stroke-width="5"/>
+<path d="M 112 -52 l -9 14 l 18 0 Z" fill="#2f6fb0"/>
+</g></g>
+<g transform="translate(1080,495)">
+<line x1="-140" y1="76" x2="140" y2="76" stroke="#cfdae6" stroke-width="3"/>
+<g transform="rotate(14)">
+<rect x="-96" y="-13" width="192" height="26" rx="13" fill="#eef4fa" stroke="#2f4f6f" stroke-width="4"/>
+<path d="M 96 -6 l 26 12 l -26 12 Z" fill="#2f4f6f"/>
+<ellipse cx="-112" cy="-4" rx="42" ry="9" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="-112" y1="-13" x2="-112" y2="-4" stroke="#2f4f6f" stroke-width="6"/>
+<path d="M -112 -30 l 0 -24" stroke="#2f6fb0" stroke-width="5"/>
+<path d="M -112 -54 l -9 14 l 18 0 Z" fill="#2f6fb0"/>
+<ellipse cx="112" cy="-4" rx="42" ry="9" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="112" y1="-13" x2="112" y2="-4" stroke="#2f4f6f" stroke-width="6"/>
+<path d="M 112 -30 l 0 -48" stroke="#2f6fb0" stroke-width="5"/>
+<path d="M 112 -78 l -9 14 l 18 0 Z" fill="#2f6fb0"/>
+</g></g>
+<g transform="translate(1080,790)">
+<circle cx="-56" cy="-44" r="34" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="0" y1="0" x2="-35" y2="-27" stroke="#2f4f6f" stroke-width="8"/>
+<circle cx="56" cy="-44" r="34" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="0" y1="0" x2="35" y2="-27" stroke="#2f4f6f" stroke-width="8"/>
+<circle cx="-56" cy="44" r="34" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="0" y1="0" x2="-35" y2="27" stroke="#2f4f6f" stroke-width="8"/>
+<circle cx="56" cy="44" r="34" fill="#cfe0f0" stroke="#4a6f92" stroke-width="3"/>
+<line x1="0" y1="0" x2="35" y2="27" stroke="#2f4f6f" stroke-width="8"/>
+<circle cx="0" cy="0" r="26" fill="#eef4fa" stroke="#2f4f6f" stroke-width="4"/>
+<path d="M -16.5 -58.4 A 42 42 0 1 0 -41.6 -83.5" fill="none" stroke="#2f6fb0" stroke-width="3.5" stroke-linecap="round"/><path d="M -41.6 -83.5 L -29.4 -79.0 L -32.8 -69.6 Z" fill="#2f6fb0"/>
+<path d="M 95.5 29.6 A 42 42 0 1 0 70.4 4.5" fill="none" stroke="#2f6fb0" stroke-width="3.5" stroke-linecap="round"/><path d="M 70.4 4.5 L 82.6 9.0 L 79.2 18.4 Z" fill="#2f6fb0"/>
+<path d="M 16.5 -58.4 A 42 42 0 1 1 41.6 -4.5" fill="none" stroke="#2f6fb0" stroke-width="3.5" stroke-linecap="round"/><path d="M 41.6 -4.5 L 53.9 -0.1 L 50.4 9.3 Z" fill="#2f6fb0"/>
+<path d="M -95.5 29.6 A 42 42 0 1 1 -70.4 83.5" fill="none" stroke="#2f6fb0" stroke-width="3.5" stroke-linecap="round"/><path d="M -70.4 83.5 L -58.1 87.9 L -61.6 97.3 Z" fill="#2f6fb0"/>
+</g>
+<text x="1080" y="290" font-family="Noto Sans CJK SC, sans-serif" font-size="27" font-weight="600" fill="#1f3550" text-anchor="middle">侧倾：左右桨差速</text>
+<text x="1080" y="615" font-family="Noto Sans CJK SC, sans-serif" font-size="27" font-weight="600" fill="#1f3550" text-anchor="middle">低头：前后桨差速</text>
+<text x="1080" y="922" font-family="Noto Sans CJK SC, sans-serif" font-size="27" font-weight="600" fill="#1f3550" text-anchor="middle">转向：顺逆组差速</text>
+</svg>
