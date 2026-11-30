@@ -157,3 +157,23 @@ curl -X POST localhost:8091/api/sim/start \
 右上角「自检」逐项检查：ROS 桥接、PX4 遥测、Gazebo、补丁 0021、`web_teleop`、
 Three.js 资源、世界/模型/Fuel 缓存、Xvfb、DISPLAY、磁盘、与命令行隔离状态。
 每一项失败都给出处置建议。
+
+## 运行日志与状态（排查用）
+
+「仿真控制」下方有一块**运行日志**，显示三样东西：
+
+1. **实际执行的命令**，例如
+   `$ DRONE_HEADLESS=0 DISPLAY=:99 bash scripts/run_simulation.sh xtd2 gz_x500_mono_cam indoor_hall`
+2. **当前阶段**：未启动 / 启动中（等 PX4 与桥接）/ 运行中 / 已退出（退出码 N）
+3. **子进程输出尾部**（12 行），启动失败时这就是第一手线索
+
+对应的接口字段：`GET /api/state` 里 `sim.cmd`、`sim.phase`、`sim.exit_code`、`sim.log_tail`。
+
+### 排查过的两类"启动不起来"
+
+| 现象 | 根因 | 现在怎么暴露 |
+|---|---|---|
+| 点启动后什么都没发生 | **`/tmp/.X99-lock` 残留**，Xvfb 认为显示已被占用，立刻退出 | 报错信息带出 Xvfb 的输出；日志落 `logs/platform/xvfb.log` |
+| 启动了但马上"已清理全部仿真进程" | 静默模式下 Xvfb 未真正运行（只检查了 socket 文件，没检查进程）| 改为 `pgrep Xvfb :99` 判活 + 清理残留 socket/锁 |
+
+> 这两条都是"子进程默默退出、上层毫无提示"的典型，所以日志面板比任何猜测都有用。

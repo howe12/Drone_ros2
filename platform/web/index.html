@@ -68,6 +68,16 @@
       <label class="chk"><input type="checkbox" id="chk-silent" checked> 静默运行</label>
       <button id="btn-sim" class="tab primary">启动仿真</button>
     </div>
+    <div class="card-hd">
+      <h2>运行日志 <small id="sim-phase" class="muted">—</small></h2>
+      <div class="tabs">
+        <button class="tab" id="btn-log-refresh">刷新</button>
+        <button class="tab" id="btn-log-clear">清空显示</button>
+      </div>
+    </div>
+    <div class="cmdline"><span class="muted">$</span> <code id="sim-cmd">（尚未启动）</code></div>
+    <pre id="sim-log" class="log tall">启动仿真后这里显示实际执行的命令与输出；启动失败时看这里。</pre>
+
     <div class="card-hd"><h2>手动控制 <small id="teleop-hint" class="muted">启动仿真后可用</small></h2></div>
     <div class="manual">
       <div class="pad">

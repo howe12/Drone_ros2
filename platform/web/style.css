@@ -137,3 +137,9 @@ main{grid-template-areas:"view view3d" "ctrl side" "tasks side"}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1f2933;
   border:1px solid var(--line);color:var(--fg);padding:9px 16px;border-radius:8px;font-size:13px;
   z-index:60;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+
+/* 运行日志 */
+.cmdline{padding:6px 12px;background:#0c1014;border-bottom:1px solid var(--line);
+  font:12px/1.6 ui-monospace,Menlo,monospace;color:#9fd0ff;word-break:break-all}
+.cmdline code{color:#cfd9e4}
+.log.tall{max-height:170px;margin:0;border-radius:0;border-left:0;border-right:0}

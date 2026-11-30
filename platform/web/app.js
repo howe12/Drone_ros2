@@ -402,6 +402,20 @@ function renderSim(s) {
   }
   btn.disabled = false;
   $('#teleop-hint').textContent = (running && s.teleop) ? '可用（WASD / RF / 空格）' : '启动仿真后可用';
+
+  // 运行日志：命令 + 阶段 + 输出尾部
+  const ph = $('#sim-phase'), cmd = $('#sim-cmd'), log = $('#sim-log');
+  let phase = '未启动', cls = 'muted';
+  if (running) { phase = s.teleop ? '运行中' : '启动中（等 PX4/桥接）'; cls = 'ok'; }
+  else if (s.exit_code !== null && s.exit_code !== undefined && s.exit_code !== 0) {
+    phase = `已退出（退出码 ${s.exit_code}）`; cls = 'bad';
+  } else if (s.cmd) { phase = '已停止'; }
+  if (ph) { ph.textContent = phase; ph.className = cls; }
+  if (cmd) cmd.textContent = s.cmd || '（尚未启动）';
+  if (log && s.log_tail && s.log_tail.length) {
+    log.textContent = s.log_tail.join('\n');
+    log.scrollTop = log.scrollHeight;
+  }
 }
 
 async function toggleSim() {

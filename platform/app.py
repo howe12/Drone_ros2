@@ -383,7 +383,8 @@ class Job:
                     tail = f.read().decode('utf-8', 'ignore')
             alive = self.proc is not None and self.proc.poll() is None
             el = int(time.time() - self.started) if self.started else 0
-            return {'id': self.id, 'state': self.state if alive else
+            return {'id': self.id, 'cmd': ' '.join(getattr(self, 'cmd', [])),
+                    'state': self.state if alive else
                     ('running' if alive else ('idle' if not self.id else 'finished')),
                     'alive': alive, 'elapsed': el,
                     'tail': tail.splitlines()[-14:]}
@@ -400,6 +401,7 @@ class Job:
             log.parent.mkdir(parents=True, exist_ok=True)
             cmd = ['bash', str(ROOT / 'scripts/grade.sh'),
                    '--scenario', scenario, '--runs', '1']
+            self.cmd = cmd
             self.proc = subprocess.Popen(cmd, cwd=str(ROOT), env=CHILD_ENV,
                                          stdout=open(log, 'wb'),
                                          stderr=subprocess.STDOUT,
@@ -607,6 +609,36 @@ async def api_camera(request):
                                 '--dist', str(CAM['dist']),
                                 '--focus', f'{fx},{fy},{fz}'])
     return web.json_response({'ok': ok, 'msg': out, 'cam': CAM})
+
+
+async def cam_frames(topic):
+    """抓 ROS 图像话题：由 cam_worker.py 输出 JPEG 帧流，这里按边界切帧"""
+    script = str(Path(__file__).resolve().parent / 'cam_worker.py')
+    proc = await asyncio.create_subprocess_exec(
+        sys.executable, script, topic,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+    buf = b''
+    try:
+        while True:
+            chunk = await proc.stdout.read(65536)
+            if not chunk:
+                break
+            buf += chunk
+            while True:
+                a = buf.find(b'\xff\xd8')
+                if a < 0:
+                    break
+                b = buf.find(b'\xff\xd9', a + 2)
+                if b < 0:
+                    buf = buf[a:]
+                    break
+                yield buf[a:b + 2]
+                buf = buf[b + 2:]
+    finally:
+        try:
+            proc.kill()
+        except Exception:
+            pass
 
 
 class FrameHub:
@@ -817,16 +849,38 @@ class Sim:
         self.display = DISPLAY
         self.xvfb = None
         self.cam = None
+        self.cmd = []          # 实际执行的命令（界面上要能看到）
+        self.exit_code = None
+        self.started_at = 0.0
 
     def status(self):
         alive = self.proc is not None and self.proc.poll() is None
         tz = self.teleop is not None and self.teleop.poll() is None
+        if self.proc is not None:
+            self.exit_code = self.proc.poll()
         return {'alive': alive, 'world': self.world, 'model': self.model,
+                'cmd': ' '.join(self.cmd),
+                'log': self.log,
+                'exit_code': self.exit_code,
+                'elapsed': round(time.time() - self.started_at, 1) if self.started_at else 0,
+                'log_tail': self._tail(),
                 'headless': self.headless, 'ns': self.ns, 'teleop': tz,
                 'display': getattr(self, 'display', DISPLAY),
                 'silent': getattr(self, 'display', DISPLAY) != DISPLAY,
                 'cam': CAM, 'phase': ('starting' if alive and not tz else
                                       ('running' if alive else 'stopped'))}
+
+    def _tail(self, n=12):
+        """读子进程日志尾部（启动失败时这就是唯一线索）"""
+        try:
+            if not self.log or not Path(self.log).exists():
+                return []
+            with open(self.log, 'rb') as f:
+                f.seek(max(0, os.path.getsize(self.log) - 6000))
+                txt = f.read().decode('utf-8', 'ignore')
+            return [ln for ln in txt.splitlines() if ln.strip()][-n:]
+        except Exception:
+            return []
 
     def start(self, world, model, headless=False, teleop=True, silent=False):
         if self.proc is not None and self.proc.poll() is None:
@@ -849,12 +903,32 @@ class Sim:
                 return False, '静默模式需要 Xvfb，但系统未安装'
             disp = ':99'
             try:
-                # 已有 :99 就复用
-                rc, _ = _run(['bash', '-lc', f'ls /tmp/.X11-unix/X{disp[1:]} 2>/dev/null'])
-                if rc != 0:
+                # 必须判断**Xvfb 进程是否真的在跑**。
+                # 只看 /tmp/.X11-unix/X99 会踩坑：进程被 kill 后 socket 文件仍残留，
+                # 于是误判"已有显示"，gz 连不上 :99 直接退出（日志里只有
+                # "已清理全部仿真进程" 一行，非常难查）。
+                alive = False
+                try:
+                    r = subprocess.run(['pgrep', '-f', f'Xvfb {disp}'],
+                                       capture_output=True, text=True, timeout=5)
+                    alive = bool(r.stdout.strip())
+                except Exception:
+                    alive = False
+                if not alive:
+                    # 清理**残留 socket 与锁文件**。
+                    # X 启动失败最常见的原因就是 /tmp/.X99-lock 残留：
+                    # Xvfb 会报 "Server is already active for display 99" 然后立刻退出，
+                    # 上层只看到"启动失败"，很难查。
+                    for stale in (f'/tmp/.X11-unix/X{disp[1:]}', f'/tmp/.X{disp[1:]}-lock'):
+                        try:
+                            Path(stale).unlink()
+                        except OSError:
+                            pass
+                    xlog = ROOT / 'logs/platform/xvfb.log'
+                    xlog.parent.mkdir(parents=True, exist_ok=True)
                     self.xvfb = subprocess.Popen(
                         ['Xvfb', disp, '-screen', '0', '1280x1024x24'],
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        stdout=open(xlog, 'wb'), stderr=subprocess.STDOUT,
                         start_new_session=True)
                     await_ok = False
                     for _ in range(20):
@@ -863,13 +937,23 @@ class Sim:
                             await_ok = True
                             break
                     if not await_ok:
-                        return False, 'Xvfb 启动失败'
+                        detail = ''
+                        try:
+                            detail = (ROOT / 'logs/platform/xvfb.log').read_text()[-300:]
+                        except Exception:
+                            pass
+                        return False, f'Xvfb 启动失败：{detail.strip() or "无输出（见 logs/platform/xvfb.log）"}'
                 self.display = disp
                 env['DISPLAY'] = disp
             except Exception as e:
                 return False, f'Xvfb 启动异常: {e}'
         if headless:
             env['DRONE_HEADLESS'] = '1'        # 补丁 0021: gz sim -s（只跑物理, 不开 GUI）
+        self.cmd = ['bash', 'scripts/run_simulation.sh', 'xtd2', model, world]
+        if silent:
+            self.cmd = ['DRONE_HEADLESS=0 DISPLAY=' + self.display] + self.cmd
+        self.started_at = time.time()
+        self.exit_code = None
         self.proc = subprocess.Popen(
             ['bash', str(ROOT / 'scripts/run_simulation.sh'), 'xtd2', model, world],
             cwd=str(ROOT), env=env,
@@ -902,6 +986,7 @@ class Sim:
         if self.teleop is not None and self.teleop.poll() is None:
             _kill_owned(self.teleop)
         self.teleop = None
+        self.exit_code = -15
         if getattr(self, 'xvfb', None) is not None:
             try:
                 os.killpg(os.getpgid(self.xvfb.pid), 15)
