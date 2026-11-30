@@ -3,19 +3,39 @@
 把仿真画面、实时遥测、任务梯度、环境/模型清单放进**一个网页**。
 面向"打开就能用"的场景：课程演示、多场景对比、远程看实验进度。
 
-## 启动
+## 启动（一条命令）
 
 ```bash
-# 必须 source ROS（遥测与指令都走 ROS2）
-source /opt/ros/humble/setup.bash
-source ros2_ws/install/setup.bash
-
-DISPLAY=:0 python3 platform/app.py --port 8091
-# 浏览器打开 http://127.0.0.1:8091/
+bash scripts/start_platform.sh            # 自动选空闲端口并打开浏览器
+bash scripts/start_platform.sh 8123       # 指定端口
+NO_BROWSER=1 bash scripts/start_platform.sh   # 不自动开浏览器
 ```
 
-> `DISPLAY` 必须传：平台会把仿真作为子进程拉起，没有 DISPLAY 时 Gazebo 只能无头运行
-> （无头模式见下文，画面改走机载相机）。
+脚本会做：source ROS → 检查 aiohttp → 端口被占就往后找 → 起服务 → 等到 `/api/state`
+可访问 → 打印地址。成功输出类似：
+
+```
+✓ 平台已就绪: http://127.0.0.1:8091/   (pid 1716017)
+```
+
+也可以手动起（等价）：
+
+```bash
+source /opt/ros/humble/setup.bash && source ros2_ws/install/setup.bash
+DISPLAY=:0 python3 platform/app.py --port 8091
+```
+
+> `DISPLAY` 必须传（脚本默认 `:0`）：平台会把仿真作为子进程拉起，没有 DISPLAY 时
+> Gazebo 只能无头运行（画面改走机载相机）。
+
+## 打开之后怎么用
+
+1. **启动仿真**：左上角下拉选世界（默认 `indoor_hall`）→ 点「启动世界」。
+   等 60–90 s，画面区出现 Gazebo 画面，右上角频率变成 ~95 Hz。
+2. **跑一个任务**：下方「任务梯度」按 L0–L6 分组，点任意卡片 → 确认 → 平台会起仿真并判定，
+   右侧显示实时日志，结束后给出指标。
+3. **看遥测**：右下角高度/速度/姿态/EKF；三维视图里是机体位姿与轨迹。
+4. **停止**：右上角「停」（停仿真）或「停止任务」（停判定）。
 
 ## 页面有哪几块
 
