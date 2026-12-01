@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Drone_ros2 仿真平台
+Name[en]=Drone_ros2 Sim Platform
+Comment=启动/关闭仿真平台（未运行则启动并打开浏览器，已运行则关闭）
+Comment[en]=Start or stop the Drone_ros2 web platform
+Exec=bash /develop/IDEA/Drone_ros2/scripts/platform_toggle.sh
+Icon=video-display
+Terminal=false
+Categories=Development;Science;Education;
+Keywords=drone;px4;ros2;gazebo;simulation;
+StartupNotify=false

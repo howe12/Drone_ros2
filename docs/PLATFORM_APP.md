@@ -3,7 +3,20 @@
 把仿真画面、实时遥测、任务梯度、环境/模型清单放进**一个网页**。
 面向"打开就能用"的场景：课程演示、多场景对比、远程看实验进度。
 
-## 启动（一条命令）
+## 双击启动（桌面图标）
+
+装一次快捷方式，之后**双击图标**即可：没运行就启动并自动打开浏览器，已在运行就关闭。
+
+```bash
+bash scripts/install_desktop_shortcut.sh            # 安装（桌面 + 应用菜单）
+bash scripts/install_desktop_shortcut.sh --remove   # 卸载
+```
+
+- 桌面：`~/Desktop/drone_ros2_platform.desktop`
+- 应用菜单：`~/.local/share/applications/drone_ros2_platform.desktop`（搜 "Drone"）
+- 双击后不弹终端，结果用桌面通知显示，成功会自动开浏览器
+
+## 启动（命令行一条命令）
 
 ```bash
 bash scripts/start_platform.sh            # 自动选空闲端口并打开浏览器
