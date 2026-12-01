@@ -100,6 +100,12 @@ class WebTeleop(Node):
             yr = max(-1.0, min(1.0, float(d.get('yaw_rate', 0))))
             self.vel = (vx, vy, vz, yr)
             self.yaw_target = self.px4.heading()
+        elif cmd == 'alt_step':
+            # 单击"升/降"：直接给目标高度加/减一步，比发一条速度指令直观
+            dz = float(d.get('dz', 0.0))
+            if self.state == self.STATE_FLYING:
+                self.target_alt = max(0.3, min(8.0, self.target_alt + dz))
+                self.get_logger().info(f'目标高度 -> {self.target_alt:.2f} m')
         elif cmd == 'stop':
             self.vel = (0.0, 0.0, 0.0, 0.0)
         elif cmd == 'land':

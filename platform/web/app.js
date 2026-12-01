@@ -479,14 +479,32 @@ function sendVel(dir) {
 }
 
 function bindManual() {
+  let pressAt = 0;
   const start = (dir) => {
-    held = dir; sendVel(dir);
+    // 没解锁/没起飞时飞行指令不生效，直接提示，避免"点了没反应"
+    if (dir !== 'stop' && (!lastTele || lastTele.armed !== 2)) {
+      toast('请先点「起飞」解锁后再操作方向键');
+      return;
+    }
+    pressAt = Date.now();
+    held = dir;
+    if (dir !== 'up' && dir !== 'down') sendVel(dir);   // 升降单击不马上发，等松开判定
     if (holdTimer) clearInterval(holdTimer);
     if (dir !== 'stop') holdTimer = setInterval(() => sendVel(dir), 200);
   };
   const end = () => {
     if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
-    if (held) { postCmd({ cmd: 'vel', vx: 0, vy: 0, vz: 0 }); held = null; }
+    const quick = Date.now() - pressAt < 250;
+    if ((held === 'up' || held === 'down') && quick) {
+      // 单击：目标高度走一步 0.3 m（只发速度指令仅改变 0.03 m，看起来像没反应）
+      const dz = held === 'up' ? 0.3 : -0.3;
+      postCmd({ cmd: 'alt_step', dz });
+      const alt = (lastTele && lastTele.z) || 0;
+      toast(`${dz > 0 ? '上升' : '下降'}一步 → 约 ${(alt + dz).toFixed(1)} m`);
+    } else if (held) {
+      postCmd({ cmd: 'vel', vx: 0, vy: 0, vz: 0 });
+    }
+    held = null;
   };
   document.querySelectorAll('.key').forEach((b) => {
     const dir = b.dataset.dir;
