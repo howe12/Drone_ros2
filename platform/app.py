@@ -886,6 +886,20 @@ async def gz_frames():
 # --------------------------------------------------------------------------
 # 路由
 # --------------------------------------------------------------------------
+@web.middleware
+async def no_cache_static(request, handler):
+    """静态资源禁缓存。
+
+    没有这条时，浏览器会拿旧 app.js 继续跑（实测后果：服务器代码已更新，
+    用户点按钮却毫无反应，因为跑的是上一版 JS）。开发期宁可不缓存。
+    """
+    resp = await handler(request)
+    if request.path.startswith('/static'):
+        resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate'
+        resp.headers['Pragma'] = 'no-cache'
+    return resp
+
+
 async def index(request):
     return web.FileResponse(WEB / 'index.html')
 
@@ -1277,7 +1291,7 @@ def main():
     bridge.start()
     _boot_adopt()
 
-    app = web.Application()
+    app = web.Application(middlewares=[no_cache_static])
     app.add_routes([
         web.get('/', index),
         web.get('/api/state', api_state),

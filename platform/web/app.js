@@ -29,6 +29,8 @@ window.addEventListener('error', (e) => {
 });
 
 const $ = (s) => document.querySelector(s);
+// 启动阶段标记：出错时能在控制台/测试里看出卡在哪一步
+const bootStep = (n) => { window.__boot = n; };
 const f2 = (v, n = 2) => (v === undefined || v === null || Number.isNaN(v))
   ? '-' : Number(v).toFixed(n);
 
@@ -459,10 +461,26 @@ const DIRS = { fwd: [1, 0, 0], back: [-1, 0, 0], left: [0, 1, 0], right: [0, -1,
 let held = null, holdTimer = null;
 
 async function postCmd(payload) {
+  const hint = $('#cmd-hint');
   try {
-    await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const r = await fetch('/api/cmd', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cmd: payload }) });
-  } catch (e) { /* ignore */ }
+    const d = await r.json().catch(() => ({}));
+    const name = payload.cmd + (payload.dz !== undefined ? ` ${payload.dz > 0 ? '+' : ''}${payload.dz}m` : '');
+    if (r.ok && d.ok) {
+      if (hint) { hint.textContent = `最后指令：${name} ✓`; hint.className = 'ok'; }
+      return true;
+    }
+    const msg = d.msg || `HTTP ${r.status}`;       // 409 双写入者 / 503 ROS 未就绪都会走到这里
+    if (hint) { hint.textContent = `指令失败：${msg}`; hint.className = 'bad'; }
+    toast(`指令失败：${msg}`);
+    return false;
+  } catch (e) {
+    if (hint) { hint.textContent = `发送失败：${e.message}`; hint.className = 'bad'; }
+    toast(`发送失败：${e.message}`);
+    return false;
+  }
 }
 
 function sendVel(dir) {
@@ -661,8 +679,13 @@ function renderEnv(s) {
 
 /* ------------------------------------------------------------------ 启动 */
 async function boot() {
+  bootStep('start');
   bindFeed();
-  three.init($('#three'));
+  bootStep('feed');
+  bindManual();              // 手动控制（WASD/RF/起飞/降落）—— 漏调用过一次，导致点按钮没反应
+  bootStep('manual');
+  try { three.init($('#three')); } catch (e) { console.warn('3D 初始化失败（不影响其它功能）', e); }
+  bootStep('three');
   $('#btn-follow3d').onclick = (e) => {
     followDrone = !followDrone;
     e.target.classList.toggle('active', followDrone);
@@ -685,6 +708,7 @@ async function boot() {
     alert(r.msg);
   };
 
+  bootStep('bind-ui');
   const now = await fetch('/api/state').then((r) => r.json()).catch(() => null);
   if (now) {
     renderTiers(now.tiers || {});
@@ -724,6 +748,7 @@ async function boot() {
     ws.onerror = () => ws.close();
   };
   connect();
+  bootStep('done');
 }
 
 boot();
