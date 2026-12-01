@@ -12,9 +12,15 @@ bash scripts/install_desktop_shortcut.sh            # 安装（桌面 + 应用�
 bash scripts/install_desktop_shortcut.sh --remove   # 卸载
 ```
 
-- 桌面：`~/Desktop/drone_ros2_platform.desktop`
-- 应用菜单：`~/.local/share/applications/drone_ros2_platform.desktop`（搜 "Drone"）
+- **推荐：应用菜单启动**（按 Super 键 → 搜索 `Drone` → 回车）。这条路径不受文件管理器信任策略影响，最稳。
+  可以右键图标 → **添加到收藏夹**，以后在侧边栏一键打开。
+- 桌面图标：`~/Desktop/drone_ros2_platform.desktop`
+- 应用菜单文件：`~/.local/share/applications/drone_ros2_platform.desktop`
 - 双击后不弹终端，结果用桌面通知显示，成功会自动开浏览器
+
+> **桌面图标被"用文本编辑器打开"怎么办**：GNOME 对桌面启动器有信任校验。
+> 右键文件 → **允许启动 / Allow Launching**（只需一次），之后双击就正常了。
+> 如果仍然不行，直接用应用菜单启动——效果完全一样。
 
 ## 启动（命令行一条命令）
 
