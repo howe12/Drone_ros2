@@ -132,6 +132,7 @@ xtd2)
         model_name:="$MODEL" \
         namespace:="$NS" \
         world_name:="${WORLD:-aruco}" \
+        platform_mode:="${DRONE_PLATFORM_MODE:-false}" \
         "${SPAWN_ARGS[@]}" 2>&1 | bash "$ROOT/scripts/capped_log.sh" "$LOGDIR/xtd2_sim.log" 50
     ;;
 

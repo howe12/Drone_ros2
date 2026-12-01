@@ -173,12 +173,31 @@ class RosBridge:
         except Exception as e:
             return False, f'发布失败: {e}'
 
+    def setpoint_publishers(self, ns):
+        """统计 /fmu/in/trajectory_setpoint 的发布者数量。
+
+        正常应为 1（只有 web_teleop）。>1 说明有别的节点在抢写
+        （例如 XTDrone2 通信节点被唤醒），此时飞行指令不可靠，必须拒绝。
+        """
+        try:
+            return int(self._node.count_publishers(f'{ns}/fmu/in/trajectory_setpoint'))
+        except Exception:
+            return -1
+
     def snapshot(self):
         """选最近有数据的命名空间作为当前机体"""
         with self.lock:
             if not self.snaps:
                 return {'ok': self.ok, 'err': self.err, 'ns': None}
-            ns = max(self.snaps, key=lambda k: self.snaps[k].get('t', 0))
+            # 优先用**当前仿真**的命名空间，而不是"时间戳最新"的那个。
+            # 否则残留的 PX4 实例（如上一次仿真的 /x500_0）会抢走"当前机体"，
+            # 界面显示的是另一架飞机的数据（曾导致误判"飞机没起飞"）。
+            cur = (getattr(sim, 'ns', '') or '') if 'sim' in globals() else ''
+            fresh = lambda k: time.time() - self.snaps[k].get('t', 0) < 3
+            if cur and cur in self.snaps and fresh(cur):
+                ns = cur
+            else:
+                ns = max(self.snaps, key=lambda k: self.snaps[k].get('t', 0))
             s = dict(self.snaps[ns])
             tr = list(self.traj.get(ns, []))
             hz = self.hz.get(ns, 0)
@@ -186,6 +205,7 @@ class RosBridge:
         s['age'] = round(age, 2)
         s['hz'] = hz
         s['traj'] = tr[-200:]
+        s['setpoint_pubs'] = self.setpoint_publishers(ns)
         return {'ok': self.ok, 'err': self.err, 'ns': ns, 'data': s}
 
 
@@ -458,6 +478,40 @@ def _kill_owned(proc, sig=15):
 
 
 _foreign_cache = {'v': 0, 't': 0.0}
+
+
+def kill_stale_sim():
+    """清理本平台遗留的仿真进程（PX4 / gz / DDS agent）。
+
+    为什么必须有：崩溃或强杀的仿真会留下 PX4 进程，它仍在用**同一个命名空间**
+    发布 /fmu/out/*，平台桥接就会同时收到新旧两架飞机的数据 ——
+    表现为"界面显示的位置和真实位置不一致"（实测：真实 x=4.08，
+    界面显示 0.03），进而误判"飞机没起飞"。
+    只结束带 DRONE_PLATFORM=1 标记的进程，命令行启动的不受影响。
+    """
+    killed = 0
+    for pid in os.listdir('/proc'):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                cmd = f.read().decode('utf-8', 'ignore').replace('\x00', ' ')
+            with open(f'/proc/{pid}/environ', 'rb') as f:
+                envraw = f.read().decode('utf-8', 'ignore')
+        except Exception:
+            continue
+        if 'DRONE_PLATFORM=1' not in envraw:
+            continue
+        if not re.search(r'(px4_sitl_default/bin/px4|gz sim|MicroXRCEAgent|gz-sim)', cmd):
+            continue
+        try:
+            os.kill(int(pid), 9)
+            killed += 1
+        except Exception:
+            pass
+    if killed:
+        print(f'[sim] 清理了 {killed} 个遗留仿真进程')
+    return killed
 
 
 def kill_stale_teleop():
@@ -849,6 +903,7 @@ async def api_state(request):
         'job': job.status(),
         'sim': sim.status(),
         'stream': hub.stats(),
+        'setpoint_pubs': bridge.setpoint_publishers((bridge.snapshot().get('ns') or '/x500_0')),
         'foreign_sims': foreign_sim_count(),
         'owned': len(OWNED_PIDS),
         'display': DISPLAY,
@@ -875,6 +930,7 @@ async def ws_handler(request):
                 'job': job.status(),
                 'sim': sim.status(),
         'stream': hub.stats(),
+        'setpoint_pubs': bridge.setpoint_publishers((bridge.snapshot().get('ns') or '/x500_0')),
         'foreign_sims': foreign_sim_count(),
         'owned': len(OWNED_PIDS),
             }, ensure_ascii=False))
@@ -1000,6 +1056,9 @@ class Sim:
         log = ROOT / 'logs/platform' / f'sim_{world}.log'
         log.parent.mkdir(parents=True, exist_ok=True)
         env = dict(CHILD_ENV)
+        # 平台模式：launch 层据此跳过 XTDrone2 通信节点，
+        # 保证 /fmu/in/trajectory_setpoint 只有 web_teleop 一个写入者。
+        env['DRONE_PLATFORM_MODE'] = '1'
         self.display = DISPLAY
         # 静默模式：把 Gazebo GUI 跑在 Xvfb 虚拟屏上 —— 桌面不弹窗，
         # 但 GUI 与 /gui/* 服务都在，视角控制与抓帧照常工作。
@@ -1070,6 +1129,7 @@ class Sim:
         self.ns = '/' + (model[3:] if model.startswith('gz_') else model) + '_0'
 
         # 自动起网页遥控节点（无头时没有键盘/手柄, 控制全靠网页）
+        kill_stale_sim()
         if teleop:
             kill_stale_teleop()
             tlog = ROOT / 'logs/platform' / f'teleop_{world}.log'
@@ -1101,6 +1161,7 @@ class Sim:
             _kill_owned(self.teleop)
         self.teleop = None
         kill_stale_teleop()
+        kill_stale_sim()
         self.exit_code = -15
         if getattr(self, 'xvfb', None) is not None:
             try:
@@ -1137,6 +1198,13 @@ async def api_cmd(request):
     payload = data.get('cmd') or {}
     if not isinstance(payload, dict) or 'cmd' not in payload:
         return web.json_response({'ok': False, 'msg': '缺少 cmd 字段'}, status=400)
+    pubs = bridge.setpoint_publishers(ns)
+    if pubs > 1:
+        return web.json_response({
+            'ok': False,
+            'msg': (f'检测到 {pubs} 个节点在写 PX4 设定点（应为 1）。'
+                    f'多写入者会让飞机不动；请用平台模式重启仿真（DRONE_PLATFORM_MODE=1）。'),
+            'ns': ns, 'setpoint_pubs': pubs}, status=409)
     ok, msg = bridge.send_cmd(ns, payload)
     return web.json_response({'ok': ok, 'msg': msg, 'ns': ns},
                              status=200 if ok else 503)

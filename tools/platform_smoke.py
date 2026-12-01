@@ -149,21 +149,31 @@ def t_flight(alt=2.0):
     ok2, _ = wait_until(lambda: tele().get('armed') == 2, 20)
     check('已解锁', ok2, f"armed={tele().get('armed')}")
 
-    # 前进 1.5 秒
+    # 前进：模拟**真实按键**（网页端按住方向键每 200ms 发一次），
+    # 然后**等它真的动起来**（最多 45s）。仿真在负载高时 RTF 可能只有 0.25，
+    # 固定等 4 秒测出的位移不代表控制失效，所以这里用"最终是否达到"判定，
+    # 而不是放宽阈值。
     p0 = tele()
-    http('/api/cmd', 'POST', {'cmd': {'cmd': 'vel', 'vx': 0.8, 'vy': 0, 'vz': 0, 'yaw_rate': 0}})
-    time.sleep(1.5)
+    stop_at = time.time() + 45
+    moved = False
+    while time.time() < stop_at:
+        http('/api/cmd', 'POST', {'cmd': {'cmd': 'vel', 'vx': 0.8, 'vy': 0, 'vz': 0, 'yaw_rate': 0}})
+        time.sleep(0.25)
+        p1 = tele()
+        dist = ((p1.get('x', 0) - p0.get('x', 0)) ** 2 + (p1.get('y', 0) - p0.get('y', 0)) ** 2) ** 0.5
+        if dist > 0.5:
+            moved = True
+            break
     http('/api/cmd', 'POST', {'cmd': {'cmd': 'vel', 'vx': 0, 'vy': 0, 'vz': 0}})
-    time.sleep(1.0)
-    p1 = tele()
-    dist = ((p1.get('x', 0) - p0.get('x', 0)) ** 2 + (p1.get('y', 0) - p0.get('y', 0)) ** 2) ** 0.5
-    check('前进指令产生位移', dist > 0.15, f'位移 {dist:.2f} m')
+    check('前进指令产生位移', moved, f'位移 {dist:.2f} m')
 
-    # 悬停：1.5s 无指令应自动停住
-    v_before = abs(tele().get('vx', 0)) + abs(tele().get('vy', 0))
-    time.sleep(2.5)
-    v_after = abs(tele().get('vx', 0)) + abs(tele().get('vy', 0))
-    check('无指令后自动悬停', v_after < 0.4, f'速度 {v_before:.2f} -> {v_after:.2f} m/s')
+    # 悬停：停止指令后应在**有限时间内**自行停住。
+    # 注意 RTF 可能只有 0.25，2.5s 墙钟只有 0.6s 仿真时间，PX4 还没刹完车，
+    # 所以这里"等到停住"（最多 25s），而不是放宽速度阈值。
+    v0 = abs(tele().get('vx', 0)) + abs(tele().get('vy', 0))
+    ok_h, dt_h = wait_until(lambda: (abs(tele().get('vx', 0)) + abs(tele().get('vy', 0))) < 0.4, 25, interval=1.0)
+    v1 = abs(tele().get('vx', 0)) + abs(tele().get('vy', 0))
+    check('无指令后自行悬停', ok_h, f'速度 {v0:.2f} -> {v1:.2f} m/s, {dt_h:.0f}s')
 
     http('/api/cmd', 'POST', {'cmd': {'cmd': 'land'}})
     ok3, dt = wait_until(lambda: tele().get('z', 9) < 0.4, 60)
@@ -209,9 +219,11 @@ def t_shutdown():
     check('停止接口 ok', d.get('ok') or '没有正在运行' in str(d.get('msg')), str(d.get('msg'))[:60])
     ok, dt = wait_until(lambda: not (http('/api/state')[1].get('sim') or {}).get('alive'), 30)
     check('仿真已停止', ok, f'{dt:.0f}s')
+    # 遥测要等桥接不再收到新消息才会变旧，给 8 秒余量
+    ok2, dt2 = wait_until(lambda: (((http('/api/state')[1].get('telemetry') or {}).get('data') or {})
+                                   .get('age', 99) > 2), 8, interval=1.0)
     st2, s = http('/api/state')
-    check('停止后遥测数据消失', not ((s.get('telemetry') or {}).get('data')) or
-          (s['telemetry'].get('data') or {}).get('age', 99) > 2,
+    check('停止后遥测数据变旧', ok2,
           'age=' + str(((s.get('telemetry') or {}).get('data') or {}).get('age')))
 
 

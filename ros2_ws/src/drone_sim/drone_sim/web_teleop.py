@@ -129,39 +129,39 @@ class WebTeleop(Node):
             self.get_logger().warn(f'调用 XTDrone2 {command} 失败: {e}')
 
     def _send_vel(self, vx, vy, vz):
-        """把速度积分成位置设定点下发（NED，z 向下为正）。
+        """位置保持 + 速度前馈（NED，z 向下为正）。
 
-        为什么用位置而不是速度：
-        - 实测本项目里 PX4 的速度控制不生效（解锁、OFFBOARD、速度设定点都对，飞机不动），
-          而 offboard_demo 用的**位置设定点**能正常起飞到 1.8 m；
-        - XTDrone2 的 cmd_vel_ned 通道在 OFFBOARD_STATE=DISABLED 时会直接丢弃指令，
-          依赖它会让网页控制在某些状态下静默失效。
-        位置积分的好处：指令中断时设定点自动停在原处 → 天然"松手悬停"。
+        为什么不用"速度积分成位置"：
+        积分用的是**墙钟** dt，而仿真实时因子可能远小于 1（实测 0.25），
+        设定点会跑到飞机前面 4 倍 —— 松手后飞机还在追设定点，表现为
+        "松开不悬停、速度反而变大"。
+
+        现在每帧都用**当前实际位置**重新算目标：
+          * 有速度指令：目标 = 当前位置 + 速度 × 0.6s（前馈，跟得上）
+          * 无速度指令：目标 = 当前位置（原地悬停，天然稳定）
+          * 高度：始终追 target_alt，R/F 改的是这个目标值
+        这样与实时因子无关，也不会有累计漂移。
         """
-        dt = 0.05
-        if self.sp is None:
-            self.sp = [0.0, 0.0, -self.target_alt]
-        self.sp[0] += float(vx) * dt
-        self.sp[1] += float(vy) * dt
-        self.sp[2] += float(vz) * dt
-        # 限幅：高度不超过 8 m、水平不超过 ±40 m
-        self.sp[2] = max(-8.0, min(0.0, self.sp[2]))
-        self.sp[0] = max(-40.0, min(40.0, self.sp[0]))
-        self.sp[1] = max(-40.0, min(40.0, self.sp[1]))
-        # 发 Pose 给 XTDrone2，由它的通信节点转成 PX4 设定点。
-        # 直接写 PX4 的 trajectory_setpoint 会被通信节点的输出覆盖（实测：不爬升）。
-        # 只通过 XTDrone2 的 cmd_pose_local_ned 下发，**不再**直接写 PX4 设定点。
-        # 原因：本项目里 XTDrone2 的通信节点也在写 trajectory_setpoint，
-        # 两路同时写会让 PX4 收到冲突指令（实测：解锁+OFFBOARD 都正常，飞机不动）。
-        m = Pose()
-        m.position.x = float(self.sp[0])
-        m.position.y = float(self.sp[1])
-        m.position.z = float(self.sp[2])
-        m.orientation.w = 1.0
-        self.pub_pose.publish(m)
-        # 另一路：只发 offboard_control_mode 心跳（position 位），不发设定点。
-        # PX4 需要 >2Hz 的模式心跳才会留在 OFFBOARD；设定点由 XTDrone2 通信节点转发。
-        self.px4.heartbeat_mode_only(velocity=False)
+        pos = getattr(self.px4, 'pos', None)
+        if pos is None:
+            self.px4.heartbeat_position(0.0, 0.0, -self.target_alt, self.yaw_target)
+            return
+
+        lead = 0.6
+        if abs(vx) < 1e-3 and abs(vy) < 1e-3:
+            sx, sy = float(pos.x), float(pos.y)      # 悬停：就停在当前位置
+        else:
+            sx = float(pos.x) + float(vx) * lead
+            sy = float(pos.y) + float(vy) * lead
+
+        if abs(vz) > 1e-3:
+            # vz < 0 表示向上（NED）：抬高目标高度
+            self.target_alt = max(0.3, min(8.0, self.target_alt - float(vz) * 0.05))
+        sz = -self.target_alt
+
+        sx = max(-40.0, min(40.0, sx))
+        sy = max(-40.0, min(40.0, sy))
+        self.px4.heartbeat_position(sx, sy, sz, self.yaw_target)
 
     # ---------------- 主循环 ----------------
     def loop(self):
