@@ -102,8 +102,14 @@ class RosBridge:
                              eph=m.eph, epv=m.epv, heading=m.heading,
                              t=time.time())
                     tr = self.traj.setdefault(ns, deque(maxlen=600))
-                    if not tr or abs(tr[-1][0] - m.x) + abs(tr[-1][1] - m.y) > 0.05:
+                    if not tr:
                         tr.append((m.x, m.y, -m.z))
+                    else:
+                        dx = abs(tr[-1][0] - m.x) + abs(tr[-1][1] - m.y)
+                        dz = abs(tr[-1][2] + m.z)
+                        # >0.05m 才记（去抖），>2m 视为跳变（重启/切场景的脏点）直接跳过
+                        if 0.05 < dx + dz < 2.0:
+                            tr.append((m.x, m.y, -m.z))
                     self._count[ns] = self._count.get(ns, 0) + 1
             return cb
 
@@ -1028,8 +1034,23 @@ class Sim:
                 'headless': self.headless, 'ns': self.ns, 'teleop': tz,
                 'display': getattr(self, 'display', DISPLAY),
                 'silent': getattr(self, 'display', DISPLAY) != DISPLAY,
-                'cam': CAM, 'phase': ('starting' if alive and not tz else
-                                      ('running' if alive else 'stopped'))}
+                'cam': CAM, 'phase': self._phase(alive, tz)}
+
+    def _phase(self, alive, teleop_alive):
+        """真实阶段：进程活着不等于在正常工作，遥测长时间不动要标出来。"""
+        if not alive:
+            return 'stopped'
+        if not teleop_alive:
+            return 'starting'
+        try:
+            snap = bridge.snapshot()
+            data = snap.get('data') or {}
+            age = data.get('age', 0)
+            if data and age > 60:
+                return 'unresponsive'      # 进程在，但已经 60s 没有新遥测
+        except Exception:
+            pass
+        return 'running'
 
     def _tail(self, n=12):
         """读子进程日志尾部（启动失败时这就是唯一线索）"""

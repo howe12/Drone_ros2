@@ -8,6 +8,9 @@
 'use strict';
 
 // 把脚本错误显示在页面上（否则前端出错时页面只是"没数据"，很难排查）
+const IGNORE_ERRORS = [
+  'ResizeObserver loop',            // 浏览器已知误报，不影响功能
+];
 window.addEventListener('unhandledrejection', (e) => {
   const d = document.createElement('div');
   d.className = 'toast';
@@ -16,6 +19,8 @@ window.addEventListener('unhandledrejection', (e) => {
   document.body.appendChild(d);
 });
 window.addEventListener('error', (e) => {
+  const msg = String(e.message || e.error || '');
+  if (IGNORE_ERRORS.some((k) => msg.includes(k))) return;   // 过滤无害告警
   const d = document.createElement('div');
   d.className = 'toast';
   d.style.background = '#5c2b30';
@@ -284,16 +289,28 @@ const three = (() => {
     const fit = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (!w || !h) return;
+      const cv = renderer.domElement;
+      // 尺寸没变就别动，避免无谓的布局抖动
+      if (cv.width === Math.round(w * renderer.getPixelRatio()) &&
+          cv.height === Math.round(h * renderer.getPixelRatio())) return;
       renderer.setSize(w, h, false);
-      renderer.domElement.style.width = '100%';
-      renderer.domElement.style.height = '100%';
+      cv.style.width = '100%';
+      cv.style.height = '100%';
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };
-    addEventListener('resize', fit);
-    // 卡片高度变化（窗口缩放/布局变化）也要跟随
-    if (window.ResizeObserver) new ResizeObserver(fit).observe(el);
-    setTimeout(fit, 50);
+    // 观察器回调里**同步**改尺寸会再次触发布局，浏览器会报
+    // "ResizeObserver loop completed with undelivered notifications"；
+    // 放到下一帧执行即可解除循环。
+    let pending = false;
+    const scheduleFit = () => {
+      if (pending) return;
+      pending = true;
+      requestAnimationFrame(() => { pending = false; fit(); });
+    };
+    addEventListener('resize', scheduleFit);
+    if (window.ResizeObserver) new ResizeObserver(scheduleFit).observe(el);
+    setTimeout(scheduleFit, 50);
 
     animate();
   }
@@ -526,7 +543,11 @@ function renderSim(s) {
   simState = s;
   const st = $('#sim-state'), btn = $('#btn-sim');
   const running = !!s.alive;
-  if (running) {
+  if (running && s.phase === 'unresponsive') {
+    st.textContent = `无响应（${s.world}）· 建议点「停止仿真」后重新启动`;
+    st.className = 'bad';
+    btn.textContent = '停止仿真'; btn.className = 'tab danger';
+  } else if (running) {
     st.textContent = `运行中 · ${s.world} / ${s.model}` + (s.silent ? ' · 静默' : '');
     st.className = 'muted ok';
     btn.textContent = '停止仿真'; btn.className = 'tab danger';
