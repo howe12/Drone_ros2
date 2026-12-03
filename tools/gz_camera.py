@@ -63,6 +63,35 @@ def follow(name):
     return ok
 
 
+def unfollow():
+    """停止跟随。
+
+    为什么重要：Gazebo GUI 一旦进入跟随模式，会**持续覆盖** /gui/move_to/pose，
+    我们算好的机位根本不会生效（表现为"按钮点了、画面不动"）。
+    空字符串即可解除。
+    """
+    ok = call('/gui/follow', 'gz.msgs.StringMsg', 'data: ""')
+    print(f'{"✓" if ok else "✗"} unfollow')
+    return ok
+
+
+def set_offset(x, y, z):
+    """设置跟随偏移：相机相对机体的位置。
+
+    (0, -6, 3) = 机体后方 6 m、上方 3 m 的 3/4 视角，室内 20 m 场景实测机体清晰可见。
+    """
+    ok = call('/gui/follow/offset', 'gz.msgs.Vector3d', f'x: {x}, y: {y}, z: {z}')
+    print(f'{"✓" if ok else "✗"} follow offset ({x}, {y}, {z})')
+    return ok
+
+
+def setup_follow(name, offset=(0.0, -6.0, 3.0)):
+    """跟随 + 偏移一步到位（平台启动仿真后自动调用）"""
+    ok1 = follow(name)
+    ok2 = set_offset(*offset)
+    return ok1 and ok2
+
+
 PRESETS = {
     'top':   dict(focus=(0, 0, 0), dist=22, yaw=0, pitch=85),
     'side':  dict(focus=(0, 0, 1), dist=16, yaw=90, pitch=20),
@@ -84,6 +113,19 @@ def main():
     f = sub.add_parser('follow')
     f.add_argument('--name', required=True)
 
+    u = sub.add_parser('unfollow')
+
+    o = sub.add_parser('offset')
+    o.add_argument('--x', type=float, default=0.0)
+    o.add_argument('--y', type=float, default=-6.0)
+    o.add_argument('--z', type=float, default=3.0)
+
+    sf = sub.add_parser('setup')
+    sf.add_argument('--name', required=True)
+    sf.add_argument('--x', type=float, default=0.0)
+    sf.add_argument('--y', type=float, default=-6.0)
+    sf.add_argument('--z', type=float, default=3.0)
+
     p = sub.add_parser('preset')
     p.add_argument('name', choices=list(PRESETS))
 
@@ -93,6 +135,12 @@ def main():
         sys.exit(0 if orbit(focus, a.dist, a.yaw, a.pitch) else 1)
     if a.mode == 'follow':
         sys.exit(0 if follow(a.name) else 1)
+    if a.mode == 'unfollow':
+        sys.exit(0 if unfollow() else 1)
+    if a.mode == 'offset':
+        sys.exit(0 if set_offset(a.x, a.y, a.z) else 1)
+    if a.mode == 'setup':
+        sys.exit(0 if setup_follow(a.name, (a.x, a.y, a.z)) else 1)
     cfg = PRESETS[a.name]
     sys.exit(0 if orbit(cfg['focus'], cfg['dist'], cfg['yaw'], cfg['pitch']) else 1)
 

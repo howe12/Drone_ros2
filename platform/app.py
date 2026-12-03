@@ -668,15 +668,15 @@ async def _find_gz_window(env):
     return wid
 
 
-CAM = {'yaw': 0.0, 'pitch': 26.0, 'dist': 16.0,
+CAM = {'yaw': 0.0, 'pitch': 22.0, 'dist': 7.0,
        'focus': (0.0, 0.0, 0.0), 'follow': False}
 
 # 距离按"室内 20×20 m"标定：太远会跑到墙外，看到的是墙背面
 CAM_PRESETS = {
-    'top':   dict(yaw=0, pitch=78, dist=10),
-    'side':  dict(yaw=90, pitch=15, dist=5),
-    'front': dict(yaw=0, pitch=14, dist=5),
-    'reset': dict(yaw=0, pitch=22, dist=6),
+    'top':   dict(yaw=0, pitch=78, dist=12),
+    'side':  dict(yaw=90, pitch=16, dist=7),
+    'front': dict(yaw=0, pitch=15, dist=7),
+    'reset': dict(yaw=0, pitch=20, dist=7),
 }
 
 
@@ -706,6 +706,7 @@ async def api_camera(request):
     if action == 'preset':
         p = CAM_PRESETS.get(d.get('preset', 'reset'), CAM_PRESETS['reset'])
         CAM.update(p)
+        CAM['follow'] = False
         snap = bridge.snapshot().get('data') or {}
         if snap.get('x') is not None:
             CAM['focus'] = (snap['x'], snap['y'], max(0.5, snap['z']))
@@ -713,9 +714,18 @@ async def api_camera(request):
         CAM['follow'] = bool(d.get('on', True))
         _apply_focus()
         name = (sim.ns or '/x500_0').lstrip('/')
-        ok, out = await _gz_camera(['follow', '--name', name])
+        if CAM['follow']:
+            # 跟随 + 偏移一步到位：(0,-6,3) 是室内实测能看清机体的 3/4 视角
+            ok, out = await _gz_camera(['setup', f'--name={name}'])
+        else:
+            # 解除跟随：否则 GUI 会持续覆盖我们的 move_to/pose
+            ok, out = await _gz_camera(['unfollow'])
         return web.json_response({'ok': ok, 'msg': out, 'cam': CAM})
     else:                                   # orbit: 相对拖动
+        if CAM['follow']:
+            # 必须先解除 GUI 跟随，否则 move_to/pose 会被跟随逻辑覆盖，拖拽看起来"没反应"
+            await _gz_camera(['unfollow'])
+        CAM['follow'] = False
         fp = d.get('focus')
         if isinstance(fp, (list, tuple)) and len(fp) == 3:
             CAM['focus'] = tuple(float(v) for v in fp)
@@ -894,7 +904,7 @@ async def no_cache_static(request, handler):
     用户点按钮却毫无反应，因为跑的是上一版 JS）。开发期宁可不缓存。
     """
     resp = await handler(request)
-    if request.path.startswith('/static'):
+    if request.path.startswith('/static') or request.path == '/':
         resp.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate'
         resp.headers['Pragma'] = 'no-cache'
     return resp
@@ -916,7 +926,26 @@ def _cached(key, fn, ttl=30):
     return _cache[key]
 
 
+async def maybe_auto_follow():
+    """仿真已在跑（含平台重启后"认领"的情况）时，自动把 GUI 相机设为跟随机体。
+
+    只做一次：设置成功后 cam_auto_done=True。用户手动拖拽会解除跟随并把
+    CAM['follow'] 置 False，此时不再强行抢回来。
+    """
+    if not getattr(sim, 'alive', False) or getattr(sim, 'cam_auto_done', False):
+        return
+    if CAM.get('follow'):
+        sim.cam_auto_done = True
+        return
+    sim.cam_auto_done = True
+    name = (sim.ns or '/x500_0').lstrip('/')
+    ok, out = await _gz_camera(['setup', f'--name={name}'])
+    CAM['follow'] = ok
+    print(f'[cam] 自动跟随 {"成功" if ok else "失败"}: {out[-80:]}')
+
+
 async def api_state(request):
+    await maybe_auto_follow()
     tiers = _cached('tiers', load_tiers, 15)
     return web.json_response({
         'telemetry': bridge.snapshot(),
@@ -991,7 +1020,8 @@ class Sim:
         self.cmd = []          # 实际执行的命令（界面上要能看到）
         self.exit_code = None
         self.started_at = 0.0
-        self.adopted_pid = 0          # 平台重启后"认领"的、之前由平台启动的仿真
+        self.adopted_pid = 0
+        self.cam_auto_done = False          # 平台重启后"认领"的、之前由平台启动的仿真
 
     def adopt_existing(self):
         """平台重启后，认领之前由**本平台**启动、仍在运行的仿真。
@@ -1220,6 +1250,19 @@ class Sim:
                 stdout=open(tlog, 'wb'), stderr=subprocess.STDOUT,
                 start_new_session=True)
             _mark_owned(self.teleop)
+        # 启动后自动把 GUI 相机设为"跟随机体"，用户一打开就能看到飞机
+        # （不阻塞启动流程：后台等几秒再设，避免和 GUI 初始化抢）
+        async def _auto_follow():
+            await asyncio.sleep(12)
+            name = (self.ns or '/x500_0').lstrip('/')
+            ok, out = await _gz_camera(['setup', f'--name={name}'])
+            CAM['follow'] = ok
+            print(f'[cam] 自动跟随 {"成功" if ok else "失败"}: {out[-80:]}')
+        try:
+            asyncio.create_task(_auto_follow())
+        except Exception:
+            pass
+
         mode = '无头' if headless else ('静默' if silent else '窗口')
         return True, f'已启动仿真：{world} / {model}（{mode}），遥控节点 {self.ns}'
 

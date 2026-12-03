@@ -37,10 +37,12 @@ const f2 = (v, n = 2) => (v === undefined || v === null || Number.isNaN(v))
 let followDrone = true;
 let simState = { alive: false };
 let lockDrone = true;
+let camDragging = false;   // 用户正在拖拽视角时暂停自动跟随
 let autoCentered = false;   // 是否已经自动把镜头对到机体过一次              // 锁定机体：焦点始终跟着无人机（否则容易把飞机转出画面）
 let lastTele = null;
 let lastTeleAt = 0;        // 最近一次收到遥测的时间
 let takeoffAt = 0;        // 点「起飞」的时间（用于显示"起飞中"）
+let landingAt = 0;        // 点「降落」的时间（用于显示"降落中"）
 let currentTier = null;
 let lastTrajLen = 0;
 
@@ -88,7 +90,7 @@ function bindFeed() {
   feedEl.style.touchAction = 'none';
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    drag = true; lastX = e.clientX; lastY = e.clientY;
+    drag = true; camDragging = true; lastX = e.clientX; lastY = e.clientY;
     stage.classList.add('grabbing');
     try { stage.setPointerCapture(e.pointerId); } catch (_) {}
     e.preventDefault();
@@ -103,7 +105,7 @@ function bindFeed() {
   });
   const endDrag = (e) => {
     if (!drag) return;
-    drag = false;
+    drag = false; camDragging = false;
     stage.classList.remove('grabbing');
     if (flush) { clearInterval(flush); flush = null; }
     flushCam();
@@ -124,9 +126,17 @@ function bindFeed() {
     b.onclick = () => postCam({ action: 'preset', preset: b.dataset.preset });
   });
   const lock = $('#btn-lock');
-  if (lock) lock.onclick = () => {
+  if (lock) lock.onclick = async () => {
     lockDrone = !lockDrone;
     lock.classList.toggle('active', lockDrone);
+    // 同步给后端：让 Gazebo 的 GUI 跟随也一起开关（否则 move_to 会被跟随覆盖）
+    try {
+      await fetch('/api/camera', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'follow', on: lockDrone }),
+      });
+      toast(lockDrone ? '已锁定机体：镜头持续跟随飞机' : '已解除锁定：镜头保持当前位置');
+    } catch (e) { /* 仿真未起时忽略 */ }
   };
 
   $('#btn-shot').onclick = () => {
@@ -148,6 +158,22 @@ function autoCenterOnDrone() {
     }
   }, 500);
   setTimeout(() => { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; } }, 40000);
+}
+
+let followTimer = null;
+/** 持续跟随：定期把相机焦点对到机上，否则飞机一动就飞出画面。
+ *  - 锁定机体关闭 / 用户正在拖拽 / 遥测陈旧 时暂停
+ *  - 800ms 一次，对 gz service 压力很小
+ */
+function startFollowCam() {
+  if (followTimer) return;
+  followTimer = setInterval(() => {
+    if (!lockDrone || camDragging) return;
+    if (!lastTele || lastTele.x === undefined) return;
+    if (Date.now() - lastTeleAt > 3000) return;
+    postCam({ dyaw: 0, dpitch: 0, dscale: 1,
+              focus: [lastTele.x, lastTele.y, Math.max(0.4, lastTele.z)] });
+  }, 800);
 }
 
 async function postCam(body) {
@@ -372,8 +398,14 @@ const three = (() => {
 })();
 
 /* ---------------------------------------------------------------- 遥测渲染 */
-const NAV = { 14: 'OFFBOARD', 18: 'OFFBOARD', 4: 'AUTO_LOITER', 5: 'AUTO_RTL',
-  17: 'AUTO_TAKEOFF', 18: 'OFFBOARD', 21: 'AUTO_LAND', 22: 'AUTO_PRECLAND' };
+// 严格按本仓库 PX4-Autopilot/msg/VehicleStatus.msg 的枚举，不要凭印象写
+// （之前 18 被写成 OFFBOARD，实际 18 = AUTO_LAND，导致界面显示的飞行模式是错的）
+const NAV = {
+  0: 'MANUAL', 1: 'ALTCTL', 2: 'POSCTL', 3: 'AUTO_MISSION', 4: 'AUTO_LOITER',
+  5: 'AUTO_RTL', 6: 'POSITION_SLOW', 10: 'ACRO', 12: 'DESCEND', 13: 'TERMINATION',
+  14: 'OFFBOARD', 15: 'STAB', 17: 'AUTO_TAKEOFF', 18: 'AUTO_LAND',
+  19: 'AUTO_FOLLOW', 20: 'AUTO_PRECLAND', 21: 'ORBIT', 22: 'AUTO_VTOL_TAKEOFF',
+};
 
 function renderTelemetry(t) {
   const conn = $('#conn');
@@ -391,6 +423,22 @@ function renderTelemetry(t) {
 
   $('#v-armed').textContent = d.armed === 2 ? '已解锁' : (d.armed === 1 ? '未解锁' : '-');
   if (d.armed === 2 && takeoffAt) takeoffAt = 0;      // 起飞完成，清掉"起飞中"
+  // 降落状态：落地后恢复按钮
+  const lb = $('#btn-land');
+  if (lb && landingAt) {
+    const secs = Math.round((Date.now() - landingAt) / 1000);
+    // 完成条件：不再解锁；或超过 90s 兜底。
+    // 不要用 |z|<0.25 判断 —— 飞机本来就停在地面时，那一帧就会复位，蓝色只闪一下。
+    if (d.armed !== 2 || secs > 90) {
+      landingAt = 0;
+      lb.classList.remove('active');
+      lb.textContent = '降落';
+      lb.disabled = false;
+    } else {
+      lb.textContent = `降落中… ${secs}s`;
+    }
+  }
+
   const tb = $('#btn-takeoff');
   if (tb) {
     const secs = takeoffAt ? Math.round((Date.now() - takeoffAt) / 1000) : 0;
@@ -528,6 +576,8 @@ function bindManual() {
     }
     pressAt = Date.now();
     held = dir;
+    document.querySelectorAll(`.key[data-dir="${dir}"]`).forEach((b) => b.classList.add('active'));
+    // 键盘/鼠标按下时高亮对应的按钮，让"我按到了"可见
     if (dir !== 'up' && dir !== 'down') sendVel(dir);   // 升降单击不马上发，等松开判定
     if (holdTimer) clearInterval(holdTimer);
     if (dir !== 'stop') holdTimer = setInterval(() => sendVel(dir), 200);
@@ -545,6 +595,7 @@ function bindManual() {
       postCmd({ cmd: 'vel', vx: 0, vy: 0, vz: 0 });
     }
     held = null;
+    document.querySelectorAll(`.key[data-dir="${held || ''}"]`).forEach((b) => b.classList.remove('active'));
   };
   document.querySelectorAll('.key').forEach((b) => {
     const dir = b.dataset.dir;
@@ -558,7 +609,20 @@ function bindManual() {
     postCmd({ cmd: 'takeoff', alt });
     toast(`已发送起飞指令（目标 ${alt} m），解锁通常需要 10–50 秒，请等高度开始上升`);
   };
-  $('#btn-land').onclick = () => { postCmd({ cmd: 'land' }); toast('降落'); };
+  $('#btn-land').onclick = async () => {
+    const b = $('#btn-land');
+    b.classList.add('active');
+    b.textContent = '降落中…';
+    b.disabled = true;
+    const ok = await postCmd({ cmd: 'land' });   // 指令失败要立刻复位，不能卡在"降落中"
+    if (!ok) {
+      b.classList.remove('active'); b.textContent = '降落'; b.disabled = false;
+      landingAt = 0;
+      return;
+    }
+    landingAt = Date.now();
+    toast('已发送降落指令，等待落地（高度会逐渐降到 0）');
+  };
   $('#speed').oninput = () => { $('#speed-v').textContent = $('#speed').value; };
   const KMAP = { KeyW: 'fwd', KeyS: 'back', KeyA: 'left', KeyD: 'right',
                  KeyR: 'up', KeyF: 'down', Space: 'stop' };
@@ -566,7 +630,9 @@ function bindManual() {
     const d = KMAP[e.code];
     if (!d || e.repeat) return;
     if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
-    e.preventDefault(); start(d);
+    e.preventDefault();
+    start(d);
+    document.querySelectorAll(`.key[data-dir="${d}"]`).forEach((b) => b.classList.add('active'));
   });
   addEventListener('keyup', (e) => { if (KMAP[e.code]) end(); });
 }
@@ -650,8 +716,14 @@ async function toggleSim() {
   if (r.ok) {
     autoCentered = false;          // 新一轮仿真：重新自动对焦
     autoCenterOnDrone();
+    // 仿真要 60–90s，期间反复重连画面，连上就自然停
     let n = 0;
-    const t = setInterval(() => { n++; setFeed(streamSrc); if (n > 12) clearInterval(t); }, 8000);
+    const t = setInterval(() => {
+      n++;
+      const f = $('#feed');
+      if (f && n <= 12) f.src = '/stream/gz?t=' + Date.now();
+      if (n > 12) clearInterval(t);
+    }, 8000);
   }
   btn.disabled = false;
 }
@@ -717,15 +789,26 @@ async function boot() {
   $('#btn-reset3d').onclick = () => three.reset();
   // 世界选择 + 启停交互式仿真
   const sel = $('#sel-world');
-  $('#btn-sim').onclick = async () => {
-    const world = sel.value;
-    if (!world) return alert('先选一个世界');
-    const r = await fetch('/api/sim/start', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ world, model: 'gz_x500_mono_cam' }),
-    }).then((x) => x.json());
-    alert(r.msg);
-    if (r.ok) setTimeout(() => { $('#feed').src = '/stream/gz?t=' + Date.now(); }, 4000);
+  // 启停用同一个按钮：未运行 -> start，运行中 -> stop
+  $('#btn-sim').onclick = toggleSim;
+  // 以下按钮此前**根本没接线**（点了没反应），这里补上
+  const bc = $('#btn-check');   if (bc) bc.onclick = showSelfcheck;
+  const mc = $('#modal-close'); if (mc) mc.onclick = () => $('#modal').classList.remove('show');
+  const md = $('#modal');       if (md) md.onclick = (e) => { if (e.target.id === 'modal') md.classList.remove('show'); };
+  const lr = $('#btn-log-refresh'); if (lr) lr.onclick = async () => {
+    const st = await fetch('/api/state').then((r) => r.json()).catch(() => null);
+    if (st && st.sim) renderSim(st.sim);
+    toast('已刷新运行日志');
+  };
+  const lc = $('#btn-log-clear'); if (lc) lc.onclick = () => {
+    const el = $('#sim-log'); if (el) el.textContent = '（已清空显示，完整日志在 logs/platform/）';
+  };
+  const bs = $('#btn-shot'); if (bs) bs.onclick = () => {
+    const src = $('#feed').src;
+    if (!src) return toast('画面还没出来');
+    const a = document.createElement('a');
+    a.href = src; a.download = `drone_${Date.now()}.jpg`; a.click();
+    toast('已保存当前画面');
   };
   $('#btn-stop').onclick = async () => {
     const r = await fetch('/api/job/stop', { method: 'POST' }).then((x) => x.json());
@@ -772,6 +855,7 @@ async function boot() {
     ws.onerror = () => ws.close();
   };
   connect();
+  startFollowCam();
   bootStep('done');
 }
 

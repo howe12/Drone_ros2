@@ -180,18 +180,29 @@ class WebTeleop(Node):
 
         if self.state == self.STATE_ARMING:
             armed = bool(getattr(self.px4, 'armed', False))
-            # 步骤 1：用 PX4Interface 解锁（实测这条最可靠；XTDrone2 的 ARM 服务
-            # 在预解锁检查不满足时会静默失败）
-            # 只在**未解锁时**调用；解锁成功后必须停止，
-            # 否则它每帧都会往 PX4 写一份设定点，与通信节点的输出互相覆盖（飞机不动）。
-            if not armed and self._ticks > 40 and self._ticks % 20 == 0:
-                self.px4.request_offboard_and_arm()
-            if self._ticks > 60 and armed:
-                # 步骤 2：**解锁之后**再让 XTDrone2 切 OFFBOARD。
-                # 顺序反了会被 PX4 的自动模式回退打回 LOITER（实测 nav=4）。
+            in_offboard = bool(getattr(self.px4, 'offboard', False))
+            nav = getattr(self.px4, 'nav_state', None)
+
+            # 关键：**分两种情况**处理。
+            #   a) 未解锁：请求 OFFBOARD + 解锁（request_offboard_and_arm 内部会切模式）
+            #   b) 已解锁但不在 OFFBOARD（例如上一次降落把它留在了 AUTO_LAND=18）：
+            #      必须**主动切模式**，否则位置设定点会被 AUTO_LAND 直接忽略，
+            #      表现就是"点了起飞、也解锁了，但飞机纹丝不动"（实测 nav=18）。
+            if self._ticks % 10 == 0 and self._ticks >= 20:
+                if not armed:
+                    self.px4.request_offboard_and_arm()
+                elif not in_offboard:
+                    self.px4.set_offboard_mode()
+                    if self._ticks % 40 == 0:
+                        self.get_logger().info(
+                            f'已解锁但不在 OFFBOARD（nav={nav}），正在切换…')
+
+            # 只有"已解锁 且 确实在 OFFBOARD"才算起飞就绪
+            if self._ticks > 40 and armed and in_offboard:
                 self.state = self.STATE_FLYING
                 self.sp = [0.0, 0.0, -self.target_alt]
-                self.get_logger().info(f'已解锁，切 OFFBOARD，目标高度 {self.target_alt} m')
+                self.get_logger().info(
+                    f'已解锁并进入 OFFBOARD，目标高度 {self.target_alt} m')
             else:
                 self.px4.heartbeat_velocity(0.0, 0.0, 0.0)
             return

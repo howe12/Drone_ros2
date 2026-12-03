@@ -154,3 +154,14 @@ main{grid-template-areas:"view view3d" "ctrl side" "tasks side"}
 .stage .crosshair::before,.stage .crosshair::after{content:'';position:absolute;background:#9fd0ff}
 .stage .crosshair::before{left:8px;top:0;width:2px;height:18px}
 .stage .crosshair::after{left:0;top:8px;width:18px;height:2px}
+
+/* 手动控制按键的"按下/激活"状态（键盘与鼠标都要可见） */
+.key.active{background:var(--accent);border-color:var(--accent);color:#08131f}
+.key.active small{color:#08131f}
+/* 降落/起飞按钮的进行中状态 */
+#btn-land.active,#btn-takeoff.active{background:var(--accent);border-color:var(--accent);color:#08131f;font-weight:600}
+#btn-land:disabled,#btn-takeoff:disabled{opacity:.85}
+
+/* ok / bad 文字色（JS 里用 className='ok'/'bad' 整体覆盖，之前没有对应规则，永远同色） */
+.card-hd h2 small.ok,.muted.ok,#sim-phase.ok,#cmd-hint.ok{color:var(--ok)}
+.card-hd h2 small.bad,.muted.bad,#sim-phase.bad,#cmd-hint.bad{color:#e28a8a}
