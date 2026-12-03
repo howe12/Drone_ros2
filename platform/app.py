@@ -1025,7 +1025,21 @@ class Sim:
             self.ns = '/' + (model[3:] if model.startswith('gz_') else model) + '_0'
             self.cmd = ['bash', 'scripts/run_simulation.sh', 'xtd2', model, world]
             print(f'[sim] 已认领平台此前启动的仿真 pid={pid} world={world} display={disp}')
+            self.ensure_teleop()
             return
+
+    @property
+    def alive(self):
+        """仿真进程是否在跑（含"认领"来的进程）"""
+        if self.proc is not None and self.proc.poll() is None:
+            return True
+        if self.adopted_pid:
+            try:
+                os.kill(self.adopted_pid, 0)
+                return True
+            except OSError:
+                self.adopted_pid = 0
+        return False
 
     def status(self):
         alive = self.proc is not None and self.proc.poll() is None
@@ -1049,6 +1063,37 @@ class Sim:
                 'display': getattr(self, 'display', DISPLAY),
                 'silent': getattr(self, 'display', DISPLAY) != DISPLAY,
                 'cam': CAM, 'phase': self._phase(alive, tz)}
+
+    def ensure_teleop(self):
+        """确保遥控节点在运行。
+
+        平台重启后会"认领"已在跑的仿真，但认领不会自动拉起遥控节点 ——
+        此时点「起飞」指令没人接收，界面表现为"点了没反应"。
+        这里做自愈：缺了就补一个。
+        """
+        if self.teleop is not None and self.teleop.poll() is None:
+            return True
+        if not self.ns:
+            return False
+        try:
+            tlog = ROOT / 'logs/platform' / f'teleop_{self.world or "sim"}.log'
+            tlog.parent.mkdir(parents=True, exist_ok=True)
+            env = dict(CHILD_ENV)
+            env['DRONE_PLATFORM_MODE'] = '1'
+            if self.display and self.display != DISPLAY:
+                env['DISPLAY'] = self.display
+            self.teleop = subprocess.Popen(
+                ['ros2', 'run', 'drone_sim', 'web_teleop',
+                 '--ros-args', '-p', f'px4_ns:={self.ns}'],
+                cwd=str(ROOT), env=env,
+                stdout=open(tlog, 'wb'), stderr=subprocess.STDOUT,
+                start_new_session=True)
+            _mark_owned(self.teleop)
+            print(f'[sim] 已补起遥控节点 ns={self.ns}')
+            return True
+        except Exception as e:
+            print(f'[sim] 遥控节点启动失败: {e}')
+            return False
 
     def _phase(self, alive, teleop_alive):
         """真实阶段：进程活着不等于在正常工作，遥测长时间不动要标出来。"""
@@ -1233,6 +1278,9 @@ async def api_cmd(request):
     payload = data.get('cmd') or {}
     if not isinstance(payload, dict) or 'cmd' not in payload:
         return web.json_response({'ok': False, 'msg': '缺少 cmd 字段'}, status=400)
+    # 指令发出前先确保遥控节点在跑（认领场景下它可能没起来）
+    if sim.alive:
+        sim.ensure_teleop()
     pubs = bridge.setpoint_publishers(ns)
     if pubs > 1:
         return web.json_response({

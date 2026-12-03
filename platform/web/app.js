@@ -39,6 +39,8 @@ let simState = { alive: false };
 let lockDrone = true;
 let autoCentered = false;   // 是否已经自动把镜头对到机体过一次              // 锁定机体：焦点始终跟着无人机（否则容易把飞机转出画面）
 let lastTele = null;
+let lastTeleAt = 0;        // 最近一次收到遥测的时间
+let takeoffAt = 0;        // 点「起飞」的时间（用于显示"起飞中"）
 let currentTier = null;
 let lastTrajLen = 0;
 
@@ -388,6 +390,13 @@ function renderTelemetry(t) {
   $('#hz').textContent = (d.hz || 0) + ' Hz';
 
   $('#v-armed').textContent = d.armed === 2 ? '已解锁' : (d.armed === 1 ? '未解锁' : '-');
+  if (d.armed === 2 && takeoffAt) takeoffAt = 0;      // 起飞完成，清掉"起飞中"
+  const tb = $('#btn-takeoff');
+  if (tb) {
+    const secs = takeoffAt ? Math.round((Date.now() - takeoffAt) / 1000) : 0;
+    if (secs > 0 && secs < 90 && d.armed !== 2) { tb.textContent = `起飞中… ${secs}s`; tb.disabled = true; }
+    else { tb.textContent = '起飞'; tb.disabled = false; }
+  }
   $('#v-nav').textContent = NAV[d.nav_state] || ('nav=' + (d.nav_state ?? '-'));
   $('#v-alt').textContent = f2(d.z) + ' m';
   const vxy = Math.hypot(d.vx || 0, d.vy || 0);
@@ -398,6 +407,7 @@ function renderTelemetry(t) {
   $('#v-ekf').textContent = (d.xy_valid && d.z_valid) ? 'xy✓ z✓' : `xy${d.xy_valid ? '✓' : '✗'} z${d.z_valid ? '✓' : '✗'}`;
   $('#v-pos').textContent = `${f2(d.x, 1)}, ${f2(d.y, 1)}, ${f2(d.z, 1)}`;
   lastTele = d;
+  lastTeleAt = Date.now();
 
   three.update(d);
   // 相机状态显示（让用户知道当前 yaw/pitch/dist）
@@ -500,9 +510,21 @@ function bindManual() {
   let pressAt = 0;
   const start = (dir) => {
     // 没解锁/没起飞时飞行指令不生效，直接提示，避免"点了没反应"
-    if (dir !== 'stop' && (!lastTele || lastTele.armed !== 2)) {
-      toast('请先点「起飞」解锁后再操作方向键');
-      return;
+    if (dir !== 'stop') {
+      const age = Date.now() - lastTeleAt;
+      if (!lastTele || age > 3000) {
+        toast(`遥测已中断 ${Math.round(age / 1000)}s，请刷新页面或重启仿真`);
+        return;
+      }
+      if (lastTele.armed !== 2) {
+        const secs = takeoffAt ? Math.round((Date.now() - takeoffAt) / 1000) : 0;
+        if (secs > 0 && secs < 90) {
+          toast(`起飞进行中（${secs}s）… 请等右下角「状态」变成已解锁再操作`);
+        } else {
+          toast('飞机尚未解锁：请点「起飞」，并查看「运行日志」里是否出现"已解锁，切 OFFBOARD"');
+        }
+        return;
+      }
     }
     pressAt = Date.now();
     held = dir;
@@ -532,7 +554,9 @@ function bindManual() {
   });
   $('#btn-takeoff').onclick = () => {
     const alt = parseFloat($('#alt').value || '2');
-    postCmd({ cmd: 'takeoff', alt }); toast(`起飞到 ${alt} m`);
+    takeoffAt = Date.now();
+    postCmd({ cmd: 'takeoff', alt });
+    toast(`已发送起飞指令（目标 ${alt} m），解锁通常需要 10–50 秒，请等高度开始上升`);
   };
   $('#btn-land').onclick = () => { postCmd({ cmd: 'land' }); toast('降落'); };
   $('#speed').oninput = () => { $('#speed-v').textContent = $('#speed').value; };

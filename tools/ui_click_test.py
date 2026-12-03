@@ -108,6 +108,12 @@ def main():
         check('手动控制按键已渲染', nokeys and nokeys >= 7, f'{nokeys} 个')
 
         # 2) 未解锁时点"升" -> 应提示先起飞（而不是静默无反应）
+        #    注意：如果调用前飞机已经解锁（例如上一次测试留下的），这一条不成立，跳过即可
+        armed_now = cdp.eval("(document.querySelector('#v-armed')||{}).textContent || ''")
+        if '已解锁' in (armed_now or ''):
+            check('未解锁时点击有提示（跳过：当前已解锁）', True, '跳过')
+            armed_now = None
+        
         cdp.eval("""
           (() => {
             document.querySelectorAll('.toast').forEach(e=>e.remove());
@@ -117,8 +123,9 @@ def main():
           })()
         """)
         time.sleep(0.6)
-        txt = cdp.eval("Array.from(document.querySelectorAll('.toast')).map(e=>e.textContent).join(' | ')")
-        check('未解锁时点击有提示', bool(txt) and ('起飞' in txt), txt or '(无任何提示)')
+        if armed_now is not None:
+            txt = cdp.eval("Array.from(document.querySelectorAll('.toast')).map(e=>e.textContent).join(' | ')")
+            check('未解锁时点击有提示', bool(txt) and ('起飞' in txt), txt or '(无任何提示)')
 
         # 3) 已解锁后点"升" -> 应发出 alt_step 并显示"最后指令"
         armed = cdp.eval("window.__lastArmed")
