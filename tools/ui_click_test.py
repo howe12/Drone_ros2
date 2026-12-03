@@ -164,6 +164,24 @@ def main():
         hint2 = cdp.eval("document.querySelector('#cmd-hint').textContent")
         check('点击"起飞"发出指令', 'takeoff' in (hint2 or ''), hint2 or '(空)')
 
+        # 5) 降落按钮：必须**可见地**变化（变蓝 + 文案 + 禁用），且不是闪一下就没
+        cdp.eval("document.querySelector('#btn-land').click()")
+        states = []
+        for _ in range(12):                      # 采样 1.2s，检查"持续可见"
+            time.sleep(0.1)
+            states.append(cdp.eval(
+                "(() => { const b = document.querySelector('#btn-land');"
+                " return b.classList.contains('active') + '|' + b.textContent"
+                " + '|' + getComputedStyle(b).backgroundColor; })()"))
+        hit = sum(1 for x in states if x and x.startswith('true|'))
+        check('降落按钮变蓝(持续)', hit >= 10, f'{hit}/12 次采样为 active')
+        blue = sum(1 for x in states if x and 'rgb(58, 160, 255)' in x)
+        check('降落按钮蓝色是主题色', blue >= 10, f'{blue}/12 次采样为 rgb(58,160,255)')
+        txt = cdp.eval("document.querySelector('#btn-land').textContent")
+        check('降落按钮显示进行中文案', '降落中' in (txt or ''), txt or '(空)')
+        dis = cdp.eval("document.querySelector('#btn-land').disabled")
+        check('降落中按钮禁用', dis is True, str(dis))
+
     finally:
         proc.terminate()
         try:
