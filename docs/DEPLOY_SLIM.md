@@ -143,3 +143,71 @@ docker rm -f drone                   # 停止并删除
 3. `--profile platform` 下 **SLAM/VIO/E7 场景不可用**，`platform_smoke.py` 里对应用例会 FAIL——
    这是预期，测试时请跳过：`python3 tools/platform_smoke.py --no-job`（任务类用例依赖全量包）。
 4. 所有体积数字中，标注"实测"的为本地 `du`/`ls` 真实值，其余为估算。
+
+---
+
+## 八、磁盘空间（装 Docker 到底要多少）
+
+以下数字里，标**实测**的是本机 `du`/`dpkg` 真实值，标**估算**的是按基础镜像推算。
+
+### 8.1 各组件的实际占用（实测）
+
+| 组件 | 占用 |
+|---|---|
+| ROS2 Humble 已装包（`ros-humble-*`）| **554 MB** |
+| Gazebo 相关（`libgz*`/`gz-sim*`/`sdformat`）| **290 MB** |
+| PX4 构建产物（`PX4-Autopilot/build`）| **1.1 GB** |
+| `ros2_ws/build` | **1.2 GB** |
+| `ros2_ws/install` | **174 MB** |
+
+### 8.2 镜像体积（估算）
+
+| 项 | 估算 |
+|---|---|
+| `ros:humble-desktop` 基础镜像 | 2.9 GB |
+| + Gazebo Harmonic + 依赖 | +0.6 GB |
+| + PX4 源码（裁掉未用仿真器）| +1.7 GB |
+| + PX4 构建产物 | +1.1 GB |
+| + 工作区 build/install | +1.4 GB |
+| **镜像最终** | **约 7–8 GB**（若构完就删 build 目录，可降到 5.5 GB）|
+| **导出 tar.gz** | **约 2.5–3.5 GB** |
+
+### 8.3 需要的空闲磁盘（建议值）
+
+| 用法 | 建议空闲 | 说明 |
+|---|---|---|
+| 只 `docker load` 现成镜像并运行 | **20 GB** | 镜像展开 8 GB + 容器层 + 日志余量 |
+| **自己构建镜像** | **50 GB** | 构建期中间层 + apt 缓存会额外占 8–12 GB |
+| 构建 + 保留导出 tar | **55 GB** | 再加 3–4 GB 的 tar.gz |
+| 不用 Docker（源码 + 构建 + 预构建包）| **25 GB** | 全量 4.1 GB + build 1.2 GB + 包 0.43 GB |
+
+### 8.4 Docker 引擎本身的占用
+
+| 方式 | 占用 |
+|---|---|
+| WSL 里 `apt install docker.io` | 约 500 MB–1 GB（含 containerd）|
+| Windows 装 Docker Desktop | 安装约 2–3 GB，另加 WSL2 后端数据盘 |
+
+### 8.5 WSL 特有的坑（**最容易踩**）
+
+1. **ext4.vhdx 只增不减**：删了镜像，Windows 磁盘占用**不会自动下降**。
+   回收方式：
+   ```powershell
+   # Win11 22H2+
+   wsl --manage Ubuntu-22.04 --set-sparse true
+   # 或关闭 WSL 后用 diskpart 压缩 vhdx（先 wsl --shutdown）
+   ```
+2. **Docker Desktop 的 `docker-desktop-data` 同样膨胀**，占的是 Windows 盘。
+3. 建议把 Docker 数据目录放到空间大的分区：`/etc/docker/daemon.json` 里设 `"data-root": "/data/docker"`。
+4. 定期回收：
+   ```bash
+   docker system df                    # 看占用
+   docker system prune -a --volumes -f # 清所有未使用镜像/卷
+   docker builder prune -a -f          # 清构建缓存
+   ```
+
+### 8.6 结论
+
+- 只想**跑**别人的镜像：留 **20 GB** 就够。
+- 要**自己构建**这个镜像：留 **50 GB** 比较稳（构建缓存是主要开销）。
+- 空间紧张就别用 Docker：**预构建包 429 MB + 25 GB 磁盘**即可，代价是对方要装一次 ROS2/Gazebo。
