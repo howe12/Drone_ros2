@@ -83,7 +83,8 @@ DISPLAY=:0 python3 platform/app.py --port 8091     # 浏览器打开 http://127.
 ```
 
 支持无头仿真（服务器部署，补丁 0021）+ 网页遥控（`drone_sim/web_teleop`）。
-详见 [docs/PLATFORM_APP.md](docs/PLATFORM_APP.md)。
+详见 [docs/PLATFORM_APP.md](docs/PLATFORM_APP.md)；
+在别的机器/WSL 上复现与验收见 [docs/WSL_TEST_HANDOFF.md](docs/WSL_TEST_HANDOFF.md)。
 
 ## 数据链路
 
