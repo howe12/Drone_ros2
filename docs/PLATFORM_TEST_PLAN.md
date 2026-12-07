@@ -145,6 +145,9 @@ xtd2_launch = Node(package='xtd2_communication', executable='multirotor_communic
 
 实测：**14/14 通过**。
 
+> 部署体积与"一键部署"选项见 [DEPLOY_SLIM.md](DEPLOY_SLIM.md)。
+> 用 `--profile platform` 安装时，SLAM/VIO/E7 用例不可用（`--no-job` 跳过）。
+
 ## 六、如何复跑
 
 ```bash

@@ -20,3 +20,4 @@ __pycache__/
 # 大体积模型权重（按需下载，不入库）
 /weights/
 ros2_ws/src/drone_sim/models/*-world*.pt
+dist/

@@ -7,6 +7,27 @@
 # ============================================================
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+
+# ---------------------------------------------------------------- 部署档位
+#   full     : 全量（默认，行为与以前完全一致）
+#   platform : 只装"网页平台 + 基础飞行 + 建图导航"需要的东西
+#              跳过 Point-LIO / VINS-Fusion / Ego-Planner（约省 690 MB 源码 + 大量构建时间）
+#   minimal  : 只装能跑通 L0–L2（起飞/航点/视觉基础）的最小集合
+PROFILE="${PROFILE:-full}"
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --profile)   PROFILE="$2"; shift 2 ;;
+        --profile=*) PROFILE="${1#*=}"; shift ;;
+        *)           shift ;;
+    esac
+done
+case "$PROFILE" in
+    full|platform|minimal) ;;
+    *) echo "未知档位: $PROFILE（可选 full / platform / minimal）"; exit 1 ;;
+esac
+echo "[profile] $PROFILE"
+NEED_LIO=0; NEED_VIO=0; NEED_EGO=0
+[ "$PROFILE" = "full" ] && { NEED_LIO=1; NEED_VIO=1; NEED_EGO=1; }
 cd "$ROOT"
 NPROC=$(nproc)
 
@@ -125,29 +146,35 @@ echo "[6/6] 编译 PX4 SITL + Gazebo 插件 + ROS2 工作区..."
   && ninja -C build/px4_sitl_default sitl_gazebo-classic )
 # 注: make 的 jobserver 在部分环境报 fd 错误, 上面已自动回退为 ninja 直调
 
-echo "[6.4/6] Point-LIO ROS2 (E5 3D激光惯性里程计, 锁定 commit 59d327bf)..."
-if [ ! -d third_party/point_lio_ros2 ]; then
-    git clone --depth 1 https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2 \
-    || git clone --depth 1 https://ghfast.top/https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2
+if [ "$NEED_LIO" = "1" ]; then
+    echo "[6.4/6] Point-LIO ROS2 (E5 3D激光惯性里程计, 锁定 commit 59d327bf)..."
+    if [ ! -d third_party/point_lio_ros2 ]; then
+        git clone --depth 1 https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2 \
+        || git clone --depth 1 https://ghfast.top/https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2
+    fi
+    # livox_ros_driver2 消息桩包已入库 (ros2_ws/src/livox_ros_driver2_stub), 无需 Livox SDK
 fi
-# livox_ros_driver2 消息桩包已入库 (ros2_ws/src/livox_ros_driver2_stub), 无需 Livox SDK
 
-echo "[6.45/6] ego-planner (E7 局部规划, 锁定 commit 6aa3eb9d)..."
-if [ ! -d third_party/ego_planner_ros_humble ]; then
-    git clone --depth 1 https://github.com/Kaede-Rukawa/ego_planner_ros_humble.git third_party/ego_planner_ros_humble \
-    || git clone --depth 1 https://ghfast.top/https://github.com/Kaede-Rukawa/ego_planner_ros_humble.git third_party/ego_planner_ros_humble
+if [ "$NEED_EGO" = "1" ]; then
+    echo "[6.45/6] ego-planner (E7 局部规划, 锁定 commit 6aa3eb9d)..."
+    if [ ! -d third_party/ego_planner_ros_humble ]; then
+        git clone --depth 1 https://github.com/Kaede-Rukawa/ego_planner_ros_humble.git third_party/ego_planner_ros_humble \
+        || git clone --depth 1 https://ghfast.top/https://github.com/Kaede-Rukawa/ego_planner_ros_humble.git third_party/ego_planner_ros_humble
+    fi
 fi
 
 echo "[6.46/6] py_trees (E10 行为树, 纯 Python)..."
 /usr/bin/python3 -m pip install --user --quiet py_trees 2>/dev/null || python3 -m pip install --quiet py_trees
 
-echo "[6.47/6] VINS-Fusion ROS2 (E6 VIO, 锁定 commit 8993f559)..."
-if [ ! -d third_party/vins_fusion_ros2 ]; then
-    git clone --depth 1 https://github.com/fanhong-li/VINS-Fusion-ROS2-Humble.git third_party/vins_fusion_ros2 \
-    || git clone --depth 1 https://ghfast.top/https://github.com/fanhong-li/VINS-Fusion-ROS2-Humble.git third_party/vins_fusion_ros2
+if [ "$NEED_VIO" = "1" ]; then
+    echo "[6.47/6] VINS-Fusion ROS2 (E6 VIO, 锁定 commit 8993f559)..."
+    if [ ! -d third_party/vins_fusion_ros2 ]; then
+        git clone --depth 1 https://github.com/fanhong-li/VINS-Fusion-ROS2-Humble.git third_party/vins_fusion_ros2 \
+        || git clone --depth 1 https://ghfast.top/https://github.com/fanhong-li/VINS-Fusion-ROS2-Humble.git third_party/vins_fusion_ros2
+    fi
+    # 系统 Ceres 无 CUDA 后端 → 补丁 0017 固定 DENSE_SCHUR
+    git -C third_party/vins_fusion_ros2 apply "$ROOT/patches/0017-vins-ceres-cpu-only.patch" 2>/dev/null || echo "  补丁17已应用, 跳过"
 fi
-# 系统 Ceres 无 CUDA 后端 → 补丁 0017 固定 DENSE_SCHUR
-git -C third_party/vins_fusion_ros2 apply "$ROOT/patches/0017-vins-ceres-cpu-only.patch" 2>/dev/null || echo "  补丁17已应用, 跳过"
 
 echo "[6.48/6] px4-ros2-interface-lib (E11, 锁定 release/1.16 b87cc26)..."
 if [ ! -d third_party/px4_ros2_interface ]; then
@@ -172,15 +199,20 @@ if gz sim --version 2>/dev/null | grep -q "Gazebo Sim"; then
     ( cd PX4-Autopilot && cmake -B build/px4_sitl_default && ninja -C build/px4_sitl_default -j"$NPROC" )
 fi
 
+# 按档位拼装 base-paths：只构建已安装的部分（缺目录时 colcon 会报错）
+BASE_PATHS=(src ../third_party/XTDrone2 ../third_party/px4_ros2_interface)
+[ "$NEED_LIO" = "1" ] && BASE_PATHS+=(../third_party/point_lio_ros2)
+[ "$NEED_EGO" = "1" ] && BASE_PATHS+=(
+    ../third_party/ego_planner_ros_humble/src/planner
+    ../third_party/ego_planner_ros_humble/src/uav_simulator/Utils)
+[ "$NEED_VIO" = "1" ] && BASE_PATHS+=(../third_party/vins_fusion_ros2)
+
 ( source /opt/ros/humble/setup.bash \
   && cd ros2_ws && colcon build --symlink-install \
-       --base-paths src ../third_party/XTDrone2 ../third_party/point_lio_ros2 \
-         ../third_party/ego_planner_ros_humble/src/planner \
-         ../third_party/ego_planner_ros_humble/src/uav_simulator/Utils \
-         ../third_party/vins_fusion_ros2 ../third_party/px4_ros2_interface \
+       --base-paths "${BASE_PATHS[@]}" \
        --cmake-args -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=gold" )
 
 echo ""
-echo "================ 复现完成 ================"
+echo "================ 复现完成（profile=$PROFILE）================"
 echo "启动仿真: bash scripts/run_simulation.sh"
 echo "手动启动 Agent 需要: export LD_LIBRARY_PATH=\$HOME/.local/lib:\$LD_LIBRARY_PATH"
