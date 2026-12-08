@@ -36,6 +36,7 @@
   - [术语表](GLOSSARY.md)
   - [课程大纲与知识点覆盖](COURSE_OUTLINE.md)
   - [课程编写规范](AUTHORING.md)
+  - [课程编写简则（给 agent）](AUTHORING_BRIEF.md)
   - [章节模板](course/_template.md)
   - [操作手册](OPERATIONS.md)
   - [平台契约 Platform API](PLATFORM_API.md)
