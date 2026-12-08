@@ -211,3 +211,62 @@ docker rm -f drone                   # 停止并删除
 - 只想**跑**别人的镜像：留 **20 GB** 就够。
 - 要**自己构建**这个镜像：留 **50 GB** 比较稳（构建缓存是主要开销）。
 - 空间紧张就别用 Docker：**预构建包 429 MB + 25 GB 磁盘**即可，代价是对方要装一次 ROS2/Gazebo。
+
+---
+
+## 十、为什么 Windows/WSL 部署会占 15–20 GB
+
+有人实测 WSL 虚拟盘 14.66 GB（内部 14 GB）后问"为什么这么大"。拆开看：
+
+### 10.1 四类构成
+
+| 类别 | 体积 | 是否必需 | 说明 |
+|---|---|---|---|
+| **固定成本**：Ubuntu 基础 + ROS2（含 PCL/OpenCV/VTK/Qt）+ Gazebo + 工具链 | **4–5 GB** | ✅ 必需 | 这是"能跑 ROS2+Gazebo"的地板价 |
+| **项目源码** | **4.5 GB** | 部分 | 其中 build 1.2–3.5 GB、.git 0.4–0.7 GB、LIO+VINS 0.68 GB、weights 0.34 GB |
+| **系统垃圾** | **约 3 GB** | ❌ | apt 缓存 0.82 + journal 0.8 + 与项目无关的旧残留 1.4 |
+| 日志/录像 | 1–2 GB | 部分是 | 测试产物 |
+
+### 10.2 关键认知
+
+- **18–20 GB 是"开发机全量"的账**；
+- **只跑测试的最小集合约 6–8 GB**；
+- 这不是 WSL 特有：本机（原生 Ubuntu）实测仓库同样 4.5 GB；
+- 差异主要来自 `build` 中间产物与系统垃圾，而不是项目代码。
+
+### 10.3 可以压到 6–8 GB
+
+```bash
+# 1) 先看能省多少（不动手）
+bash scripts/slim_workspace.sh --dry-run
+
+# 2) 清系统垃圾（apt 缓存 + journal）
+bash scripts/slim_workspace.sh
+
+# 3) 连 .git / 未用第三方 / 权重视频一起删（测试机才建议）
+bash scripts/slim_workspace.sh --aggressive
+```
+
+| 动作 | 约省 |
+|---|---|
+| apt 缓存 + journal | 1.6 GB |
+| 删无关残留（人工确认）| 1.4 GB |
+| 不装 LIO/VINS（`--profile platform`）| 0.68 GB |
+| 删 `.git`（测试机不需要历史）| 0.4–0.7 GB |
+| 构建后删 `ros2_ws/build`（需先非 symlink 构建）| 1.2–3.5 GB |
+| 不保留 weights/videos/screenshots | 0.38 GB |
+
+> **注意**：`--symlink-install` 构建时 `install/` 是链接到 `build/` 的，
+> 直接删 `build` 会让工作区失效。要安全删除需先做一次普通 `colcon build`。
+
+### 10.4 为什么 Docker 更大（12–18 GB）
+
+| 原因 | 说明 |
+|---|---|
+| 基础镜像 | `ros:humble-desktop` 未压缩约 2.9 GB |
+| 系统依赖 | apt 装进镜像的依赖 + 工具链是一整层 |
+| 构建产物 | PX4 build 1.1 GB + 工作区 build 1.2 GB 全留在镜像里 |
+| 构建缓存 | 构建期另占 8–12 GB（可 `docker builder prune` 回收）|
+
+要压到 5–6 GB 需要**多阶段构建**（构建阶段只导出 `install/` 与 PX4 二进制），
+当前 Dockerfile 还没这么做——需要的话可以改。
