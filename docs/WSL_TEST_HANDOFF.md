@@ -260,3 +260,59 @@ cat logs/platform_url.txt               # 或从这里读
 - `colcon build` 报依赖缺失（贴 CMake 错误）
 - 测试脚本本身报 Python 异常（贴 traceback）
 - 判定标准与 WSL 实际能力冲突（例如软件渲染下帧率必然低）——**由我方决定是否调整阈值，你只需提供实测数据**
+
+---
+
+## 十一、WSL 实测发现的问题与修复（2026-12，据测试 agent 报告）
+
+在干净的 WSL 上从零部署时，暴露出 12 个"开发机不暴露、干净机器必踩"的问题。**均已修复**：
+
+| # | 问题 | 修复 | 影响 |
+|---|---|---|---|
+| B1 | Ubuntu 22.04 的 OpenCV 4.5.4 没有 `cv2.aruco.generateImageMarker`（4.7+ 才有），setup 在 ArUco 那步崩溃 | 加 `hasattr` 判断，没有就跳过并用仓库自带纹理 | 不再中断 |
+| B2 | 装 opencv 4.8 后与 SciPy 1.8 的 numpy 要求冲突 | pip 固定 `numpy<1.25` | cv2/scipy 可共存 |
+| B3 | PX4 的 NuttX 子模块浅克隆无 tag → `px_update_git_header.py` 取 `[-1]` 越界，编译中断 | setup 无条件移除 NuttX 的 `.git` | 编译不再中断 |
+| B4 | setup 硬编码 `sitl_gazebo-classic` 目标，Harmonic 环境没这个目标 → PX4 编译后整体中止 | 先探测目标是否存在，不存在就跳过 | 不再中止 |
+| B5 | 缺 `actuator_msgs` | 加入依赖清单 / Dockerfile | CMake 通过 |
+| B6 | 缺 `gps_msgs`、`vision_msgs` | 同上 | 同上 |
+| B7 | Harmonic 分支额外要 `marine_acoustic_msgs` | 文档注明（按需装）| 同上 |
+| B8 | `camera_models` 缺 Ceres | 加 `libceres-dev` | 同上 |
+| B9 | `odom_visualization` 的 CMakeLists 硬编码 ROS1 时代的 `install/pose_utils/.../libpose_utils.so` | **补丁 0023**：改为按包名链接 | 干净机器可编译 |
+| B10 | 同上的 `package.xml` 没声明 `quadrotor_msgs`/`pose_utils` | 补丁 0023 一并补上 | colcon 能正确排序 |
+| B11 | `point_lio` 缺 `pcl_ros` | 加 `ros-humble-pcl-ros` | 构建通过 |
+| B12 | `indoor_hall` 需要 7 个 Fuel 模型，`model://` 不会自动下载；干净克隆必然报 `Unable to find uri[model://Desk]` | **把 7 个模型（5 MB）vendored 进仓库** `assets/models_indoor/`，setup 自动拷入 | 完全离线可用 |
+
+### 11.1 WSL 环境特性（不全是代码问题，但要有对策）
+
+| # | 现象 | 原因 | 对策 |
+|---|---|---|---|
+| C1 | Xvfb 启动失败：`Mode of /tmp/.X11-unix should be 1777` | WSLg 把 `/tmp/.X11-unix` 挂成**只读** tmpfs，权限 777 | 平台已加**自动降级**：检测不可写就改用 TCP 显示（`Xvfb -nolisten unix -listen tcp` + `DISPLAY=127.0.0.1:99`）|
+| C2 | 平台推流 0 帧、找不到 Gazebo 窗口 | 缺 `python-xlib` | setup 已加 pip 安装；也可 `sudo apt install python3-xlib` |
+| C3 | 窗口操作/录屏工具缺失 | 缺 `xdotool`/`wmctrl`/`import` | `sudo apt install xdotool wmctrl imagemagick` |
+| C4 | 代理拖慢下载 | 本地代理限速（实测 444 kB/s vs 直连 13.7 MB/s）| 见 11.2 |
+
+### 11.2 国内网络建议（实测有效）
+
+| 源 | 实测速度 |
+|---|---|
+| 走本地代理拉 `archive.ubuntu.com` | 444 kB/s，且频繁 502 |
+| **直连 + 阿里云镜像** | **13.7 MB/s（快约 30 倍）** |
+
+```bash
+# apt 换阿里云源（Ubuntu 22.04）
+sudo sed -i 's|http://archive.ubuntu.com|https://mirrors.aliyun.com|g; s|http://security.ubuntu.com|https://mirrors.aliyun.com|g'     /etc/apt/sources.list
+# pip 换源
+pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+```
+
+结论：**先花 1 分钟测速再决定要不要走代理**，比直接配代理省 20+ 分钟。
+
+### 11.3 静默模式与窗口模式
+
+| 模式 | 适用 | 说明 |
+|---|---|---|
+| **窗口模式** | WSLg 正常（Win11）| `platform_smoke.py --windowed`；实测 OpenGL 4.2 硬件加速、10 fps |
+| **静默模式** | 无桌面 / WSLg 异常 | 默认；Xvfb 不可写时自动降级 TCP |
+
+> 测试脚本原来把 `silent=True` 写死在 `t_sim_start()` 里，WSL 上 Xvfb 一坏就整轮失败。
+> 现在支持 `--windowed` 开关，两种模式都能跑完整套件。

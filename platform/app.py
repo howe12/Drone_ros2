@@ -1188,6 +1188,21 @@ class Sim:
                     alive = bool(r.stdout.strip())
                 except Exception:
                     alive = False
+                # C1: WSL 的 /tmp/.X11-unix 被 WSLg 挂成只读（且 mode 777 而非 1777），
+                # Xvfb 无法在那里创建套接字 -> 启动失败。检测不可写时改用 TCP 显示。
+                use_tcp = False
+                x11dir = Path('/tmp/.X11-unix')
+                try:
+                    if x11dir.exists():
+                        probe = x11dir / '.drone_write_test'
+                        probe.write_text('x')
+                        probe.unlink()
+                    else:
+                        x11dir.mkdir(parents=True, exist_ok=True)
+                except OSError:
+                    use_tcp = True
+                    print('[cam] /tmp/.X11-unix 不可写（WSL 常见），Xvfb 改用 TCP 显示')
+
                 if not alive:
                     # 清理**残留 socket 与锁文件**。
                     # X 启动失败最常见的原因就是 /tmp/.X99-lock 残留：
@@ -1200,8 +1215,12 @@ class Sim:
                             pass
                     xlog = ROOT / 'logs/platform/xvfb.log'
                     xlog.parent.mkdir(parents=True, exist_ok=True)
+                    xvfb_args = ['Xvfb', disp, '-screen', '0', '1280x1024x24']
+                    if use_tcp:
+                        # 不建 unix socket，改走 TCP（:99 对应 6099 端口）
+                        xvfb_args += ['-nolisten', 'unix', '-listen', 'tcp']
                     self.xvfb = subprocess.Popen(
-                        ['Xvfb', disp, '-screen', '0', '1280x1024x24'],
+                        xvfb_args,
                         stdout=open(xlog, 'wb'), stderr=subprocess.STDOUT,
                         start_new_session=True)
                     await_ok = False
@@ -1217,6 +1236,15 @@ class Sim:
                         except Exception:
                             pass
                         return False, f'Xvfb 启动失败：{detail.strip() or "无输出（见 logs/platform/xvfb.log）"}'
+                # TCP 模式：DISPLAY 要写成 127.0.0.1:99，且就绪判断不能用 socket 文件
+                if use_tcp:
+                    disp = f'127.0.0.1:{disp.lstrip(":")}'
+                    for _ in range(30):
+                        time.sleep(0.3)
+                        rc, _out = _run(['bash', '-lc',
+                                         f'xdpyinfo -display {disp} >/dev/null 2>&1'])
+                        if rc == 0:
+                            break
                 self.display = disp
                 env['DISPLAY'] = disp
             except Exception as e:

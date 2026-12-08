@@ -234,6 +234,10 @@ def main():
     ap.add_argument('--no-flight', action='store_true')
     ap.add_argument('--no-job', action='store_true')
     ap.add_argument('--keep-running', action='store_true', help='结束时不停仿真')
+    ap.add_argument('--windowed', action='store_true',
+                    help='用窗口模式启动仿真（WSL 的 Xvfb 不可用时用这个）')
+    ap.add_argument('--silent', action='store_true', default=True,
+                    help='静默模式（默认）；与 --windowed 互斥')
     a = ap.parse_args()
     BASE = a.base.rstrip('/')
 
@@ -242,7 +246,7 @@ def main():
     try:
         t_basic()
         t_selfcheck()
-        t_sim_start()
+        t_sim_start(silent=not a.windowed)
         t_camera()
         t_stream()
         if not a.no_flight:

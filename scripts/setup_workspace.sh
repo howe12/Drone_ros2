@@ -99,17 +99,38 @@ fi
 for m in cafe cafe_table cinder_block_wide coke_can grey_tote; do
     [ -d "third_party/XTDrone2/xtd2_gz_sim/models/$m" ] || cp -r "third_party/gazebo_models/$m" "third_party/XTDrone2/xtd2_gz_sim/models/$m"
 done
+# B12: indoor_hall 依赖 7 个 Fuel 模型。以前它们只存在于开发机的 Fuel 缓存里，
+#      干净克隆必然报 "Unable to find uri[model://Desk]"。
+#      现在仓库自带一份（assets/models_indoor，约 5 MB），直接拷进模型目录。
+echo "[2.5/6] 安装室内场景自带的 Fuel 模型..."
+for m in cardboard_box Desk euro_pallet Fridge pallet_rack_section SquareShelf VisitorChair; do
+    if [ -d "assets/models_indoor/$m" ] && [ ! -d "third_party/XTDrone2/xtd2_gz_sim/models/$m" ]; then
+        cp -r "assets/models_indoor/$m" "third_party/XTDrone2/xtd2_gz_sim/models/$m"
+        echo "  + $m"
+    fi
+done
+
 # E8: 上游 arucotag 纹理为非标准图案(无法检测), 替换为标准 ArUco DICT_4X4_50 ID42
 python3 - <<'PYEOF'
-import cv2, numpy as np, os
-p = 'third_party/XTDrone2/xtd2_gz_sim/models/arucotag/arucotag.png'
-if os.path.exists(p) and not os.path.exists(p.replace('.png', '_original.png')):
-    import shutil; shutil.copy(p, p.replace('.png', '_original.png'))
-d = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-m = cv2.aruco.generateImageMarker(d, 42, 500, borderBits=1)
-img = np.full((700, 700), 255, dtype=np.uint8); img[100:600, 100:600] = m
-cv2.imwrite(p, img)
-print('arucotag texture: DICT_4X4_50 ID42')
+# 只在 OpenCV >= 4.7 时能重新生成（generateImageMarker 是 4.7 新增的）。
+# 4.5.x（Ubuntu 22.04 默认）没有这个函数，直接跳过并提示，不要让脚本崩。
+# 仓库里已带正确的纹理，跳过不影响功能。
+import os
+try:
+    import cv2, numpy as np
+    p = 'third_party/XTDrone2/xtd2_gz_sim/models/arucotag/arucotag.png'
+    if not hasattr(cv2.aruco, 'generateImageMarker'):
+        print(f'  跳过 ArUco 重新生成: OpenCV {cv2.__version__} < 4.7（仓库自带纹理已可用）')
+    else:
+        if os.path.exists(p) and not os.path.exists(p.replace('.png', '_original.png')):
+            import shutil; shutil.copy(p, p.replace('.png', '_original.png'))
+        d = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
+        m = cv2.aruco.generateImageMarker(d, 42, 500, borderBits=1)
+        img = np.full((700, 700), 255, dtype=np.uint8); img[100:600, 100:600] = m
+        cv2.imwrite(p, img)
+        print('  arucotag texture: DICT_4X4_50 ID42')
+except Exception as e:
+    print(f'  跳过 ArUco 重新生成（{type(e).__name__}: {e}），仓库自带纹理已可用')
 PYEOF
 
 echo "[3/6] 应用本地适配补丁 (无 sudo 环境)..."
@@ -118,15 +139,20 @@ git -C PX4-Autopilot apply "$ROOT/patches/0001-px4-sitl-gazebo-classic-gstreamer
 git -C PX4-Autopilot apply "$ROOT/patches/0008-px4-gz-lidar-airframe.patch" 2>/dev/null || echo "  补丁8已应用, 跳过"
 SGC=PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic
 git -C "$SGC" apply "$ROOT/patches/0002-sitl-gazebo-classic-qt5-fix.patch" 2>/dev/null || echo "  补丁2已应用, 跳过"
-# SITL 不需要 NuttX: 若其工作树为空但残留 .git gitlink, 移除以免版本脚本误报
+# SITL 不需要 NuttX。**必须移除它的 .git**：
+# 浅克隆没有 tag 时，PX4 的 px_update_git_header.py 会对空 tag 列表取 [-1] 越界，
+# 直接中断编译（干净机器上 100% 复现）。文件或目录形态都要处理。
 NUTTX=PX4-Autopilot/platforms/nuttx/NuttX/nuttx
-if [ -f "$NUTTX/.git" ] && [ -z "$(ls -A "$NUTTX" | grep -v '^\.git$')" ]; then
-    rm "$NUTTX/.git"
+if [ -e "$NUTTX/.git" ]; then
+    rm -rf "$NUTTX/.git"
+    echo "  已移除 NuttX 的 .git（避免浅克隆无 tag 导致编译中断）"
 fi
 
 echo "[4/6] Python 编译依赖 (装到当前 python3 环境)..."
-python3 -m pip install --quiet empy==3.3.4 jinja2 jsonschema kconfiglib numpy packaging \
+python3 -m pip install --quiet empy==3.3.4 jinja2 jsonschema kconfiglib "numpy<1.25" packaging \
     pyros-genmsg pyserial pyyaml toml future
+# C2: 平台靠 python-xlib 定位 Gazebo 窗口；缺它会导致推流 0 帧（且不报错）
+/usr/bin/python3 -m pip install --user --quiet python-xlib 2>/dev/null || true
 
 echo "[5/6] 编译 Micro-XRCE-DDS-Agent (main 分支, 装到 ~/.local)..."
 # 注意: v2.4.2 不可用 (其依赖的 FastDDS 2.12.x 分支已被上游删除)
@@ -142,8 +168,14 @@ CLEAN_PATH=/usr/bin:/bin:$HOME/.local/bin
 
 echo "[6/6] 编译 PX4 SITL + Gazebo 插件 + ROS2 工作区..."
 ( cd PX4-Autopilot \
-  && { DONT_RUN=1 make px4_sitl -j"$NPROC" || ninja -C build/px4_sitl_default -j"$NPROC"; } \
-  && ninja -C build/px4_sitl_default sitl_gazebo-classic )
+  && { DONT_RUN=1 make px4_sitl -j"$NPROC" || ninja -C build/px4_sitl_default -j"$NPROC"; } )
+# B4: 只有用 Gazebo Classic 时才需要这个目标；Harmonic 环境下它不存在，
+#     硬编码会让整条构建链失败（干净机器上会直接中止 PX4 编译）。
+if ninja -C PX4-Autopilot/build/px4_sitl_default -t targets 2>/dev/null | grep -q "^sitl_gazebo-classic"; then
+    ninja -C PX4-Autopilot/build/px4_sitl_default sitl_gazebo-classic
+else
+    echo "  跳过 sitl_gazebo-classic 目标（当前为 Gazebo Harmonic 环境）"
+fi
 # 注: make 的 jobserver 在部分环境报 fd 错误, 上面已自动回退为 ninja 直调
 
 if [ "$NEED_LIO" = "1" ]; then
@@ -174,6 +206,10 @@ if [ "$NEED_VIO" = "1" ]; then
     fi
     # 系统 Ceres 无 CUDA 后端 → 补丁 0017 固定 DENSE_SCHUR
     git -C third_party/vins_fusion_ros2 apply "$ROOT/patches/0017-vins-ceres-cpu-only.patch" 2>/dev/null || echo "  补丁17已应用, 跳过"
+# B9/B10: odom_visualization 硬编码 ROS1 时代 .so + 缺 package.xml 依赖
+if [ -d third_party/ego_planner_ros_humble ]; then
+    git -C third_party/ego_planner_ros_humble apply "$ROOT/patches/0023-ego-odom-visualization-clean-build.patch" 2>/dev/null || echo "  补丁23已应用, 跳过"
+fi
 fi
 
 echo "[6.48/6] px4-ros2-interface-lib (E11, 锁定 release/1.16 b87cc26)..."
@@ -183,6 +219,23 @@ if [ ! -d third_party/px4_ros2_interface ]; then
 fi
 # px4_msgs 1.15 缺 lat_lon_valid/alt_valid -> 补丁 0018
 git -C third_party/px4_ros2_interface apply "$ROOT/patches/0018-px4-ros2-iface-msgs115.patch" 2>/dev/null || echo "  补丁18已应用, 跳过"
+
+# B5–B11: 这些是 ros_gz_bridge / camera_models / point_lio 的构建依赖，
+# Ubuntu 22.04 + Humble 的默认安装里没有，缺一个就会 CMake 失败。
+# 脚本不代替你装系统包（需要 sudo），这里明确列出：
+cat <<'DEPS'
+------------------------------------------------------------------
+如果下面这些包没装，构建会分别报 CMake 找不到：
+  ros-humble-actuator-msgs ros-humble-gps-msgs ros-humble-vision-msgs
+  ros-humble-pcl-ros ros-humble-tf2-geometry-msgs
+  libceres-dev libeigen3-dev
+一条命令装齐：
+  sudo apt install -y ros-humble-actuator-msgs ros-humble-gps-msgs \
+       ros-humble-vision-msgs ros-humble-pcl-ros ros-humble-tf2-geometry-msgs \
+       libceres-dev libeigen3-dev
+（C3：窗口操作与录屏还需要 xdotool wmctrl imagemagick）
+------------------------------------------------------------------
+DEPS
 
 echo "[6.5/6] ros_gz 源码 (仅 xtd2 平台需要; 二进制包只支持 Fortress, Harmonic 需源码编译)..."
 if [ ! -d third_party/ros_gz ]; then

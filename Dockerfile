@@ -29,6 +29,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xvfb ffmpeg \
         ros-humble-ros-gz-sim ros-humble-ros-gz-bridge ros-humble-ros-gz-image \
         ros-humble-slam-toolbox ros-humble-nav2-bringup ros-humble-tf2-tools \
+        ros-humble-actuator-msgs ros-humble-gps-msgs ros-humble-vision-msgs \
+        ros-humble-pcl-ros ros-humble-tf2-geometry-msgs \
+        libceres-dev libeigen3-dev x11-utils python3-xlib \
+        xdotool wmctrl imagemagick \
     && rm -rf /var/lib/apt/lists/*
 
 # ---------------------------------------------------------------- Gazebo Harmonic

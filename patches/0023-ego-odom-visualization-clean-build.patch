@@ -1,0 +1,29 @@
+diff --git a/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt b/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt
+index 7a8b1b8..78df1f7 100644
+--- a/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt
++++ b/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt
+@@ -59,7 +59,10 @@ list(APPEND CMAKE_PREFIX_PATH ${PROJECT_ROOT_DIR}/install)
+ 
+ target_link_libraries(odom_visualization
+   ${ARMADILLO_LIBRARIES}
+-  ${PROJECT_ROOT_DIR}/install/pose_utils/lib/pose_utils/libpose_utils.so
++  # 上游这里硬编码了 ${PROJECT_ROOT_DIR}/install/pose_utils/lib/pose_utils/libpose_utils.so，
++  # 那是 ROS1 时代的预先编译产物，干净机器上必然不存在 -> 链接失败。
++  # 改为按 colcon 的包名链接，依赖由 package.xml 声明后自动解析。
++  pose_utils
+ )
+ 
+ # 安装目标
+diff --git a/src/uav_simulator/Utils/odom_visualization/package.xml b/src/uav_simulator/Utils/odom_visualization/package.xml
+index ba64b74..c1d9f8a 100644
+--- a/src/uav_simulator/Utils/odom_visualization/package.xml
++++ b/src/uav_simulator/Utils/odom_visualization/package.xml
+@@ -10,6 +10,8 @@
+   <buildtool_depend>ament_cmake</buildtool_depend>
+ 
+   <depend>rclcpp</depend>
++  <depend>quadrotor_msgs</depend>
++  <depend>pose_utils</depend>
+   <depend>std_msgs</depend>
+   <depend>nav_msgs</depend>
+   <depend>geometry_msgs</depend>
