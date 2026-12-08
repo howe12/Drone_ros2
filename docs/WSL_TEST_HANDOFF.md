@@ -77,6 +77,8 @@ bash scripts/install_gz_harmonic.sh
 gz sim --version     # 期望 8.x
 ```
 
+> **在 Windows 上从零布置？** 见 [WINDOWS_DEPLOY.md](WINDOWS_DEPLOY.md)（WSL2 安装、.wslconfig、Docker 路径、局域网访问）。
+>
 > **嫌下载太多？** 有三条瘦身路径（实测 slim 包仅 **429 MB**，全量 4.1 GB）：
 > 分档安装 `--profile platform` / 预构建包 `pack_release.sh` / Docker 镜像。
 > 详见 [DEPLOY_SLIM.md](DEPLOY_SLIM.md)。Docker 方案可跳过本文第三、四章的大部分步骤。
