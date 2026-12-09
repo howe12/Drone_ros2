@@ -7,13 +7,13 @@ nodes:
       camera_ns: {type: str, default: '/x500_mono_cam_down_0'}
       marker_id: {type: int, default: 42}
       servo_gain: {type: float, default: 0.004}
-      servo_sign_x: {type: float, default: -1.0}
+      servo_sign_x: {type: expr, default: "-1.0"}
       servo_sign_y: {type: float, default: 1.0}
       takeoff_altitude: {type: float, default: 3.0}
       target_system: {type: int, default: 1}
   bt_mission:
     params:
-      log_file: {type: expr, default: log_path('e10_bt.log'}
+      log_file: {type: expr, default: "log_path('e10_bt.log')"}
       mission_xml: {type: str, default: ''}
       px4_ns: {type: str, default: '/x500_0'}
       target_system: {type: int, default: 1}
@@ -28,7 +28,7 @@ nodes:
       cruise_speed: {type: float, default: 2.5}
       follower_ns: {type: str, default: '/x500_1'}
       leader_ns: {type: str, default: '/x500_0'}
-      offset_x: {type: float, default: -2.0}
+      offset_x: {type: expr, default: "-2.0"}
       offset_y: {type: float, default: 2.0}
       offset_z: {type: float, default: 0.0}
       spawn_x: {type: float, default: 2.0}
@@ -54,14 +54,11 @@ nodes:
       px4_ns: {type: str, default: ''}
       takeoff_altitude: {type: float, default: 5.0}
       target_system: {type: int, default: 1}
-  paths:
-    params:
-      log_file: {type: expr, default: log_path('e10_bt.log'}
   planner_reactive:
     params:
       cruise_z: {type: float, default: 1.2}
       goal_tol: {type: float, default: 0.5}
-      log_file: {type: expr, default: log_path('e7_reactive.log'}
+      log_file: {type: expr, default: "log_path('e7_reactive.log')"}
       max_speed: {type: float, default: 1.2}
       px4_ns: {type: str, default: '/x500_depth_0'}
       safe_dist: {type: float, default: 1.8}
@@ -71,7 +68,7 @@ nodes:
       target_z: {type: float, default: 1.2}
   safety_supervisor:
     params:
-      log_file: {type: expr, default: log_path('e12_safety.log'}
+      log_file: {type: expr, default: "log_path('e12_safety.log')"}
       max_altitude: {type: float, default: 25.0}
       max_radius: {type: float, default: 15.0}
       max_speed: {type: float, default: 8.0}
@@ -82,7 +79,7 @@ nodes:
   swarm_agent:
     params:
       goal_tol: {type: float, default: 0.4}
-      log_file: {type: expr, default: log_path('e9_agent.log'}
+      log_file: {type: expr, default: "log_path('e9_agent.log')"}
       max_speed: {type: float, default: 1.5}
       neighbors: {type: str, default: ''}
       px4_ns: {type: str, default: '/x500_0'}
@@ -100,7 +97,7 @@ nodes:
     params:
       cruise_alt: {type: float, default: 20.0}
       fw_leg_time: {type: float, default: 18.0}
-      log_file: {type: expr, default: log_path('e11_vtol.log'}
+      log_file: {type: expr, default: "log_path('e11_vtol.log')"}
       px4_ns: {type: str, default: '/standard_vtol_0'}
       target_system: {type: int, default: 1}
   waypoint_mission:
@@ -112,6 +109,13 @@ nodes:
       takeoff_altitude: {type: float, default: 5.0}
       target_system: {type: int, default: 1}
       topic_prefix: {type: str, default: ''}
+  web_teleop:
+    params:
+      cmd_timeout: {type: float, default: 1.5}
+      max_speed: {type: float, default: 1.0}
+      max_vz: {type: float, default: 0.6}
+      px4_ns: {type: str, default: '/x500_0'}
+      takeoff_alt: {type: float, default: 2.0}
   yolo_detector:
     params:
       classes: {type: str, default: ''}

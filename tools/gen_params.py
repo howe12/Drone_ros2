@@ -9,59 +9,109 @@
     python3 tools/gen_params.py            # 生成 catalog/params.yaml
     python3 tools/gen_params.py --check    # 只校验是否与实际代码一致(CI 用)
 
+实现要点（踩过的坑）:
+    早期用正则匹配 ``declare_parameter\\(``，会把**文档字符串里的示例代码**
+    当成真实调用 —— `paths.py` 的说明里写了
+    ``self.declare_parameter('log_file', log_path('e10_bt.log'))``，
+    于是生成了一个假的 `paths` 节点，且默认值在第一个 `)` 处被截断成
+    ``log_path('e10_bt.log'``（缺右括号）。
+    改用 AST：只有语法树里真实的 Call 节点才算，字符串/注释天然被排除；
+    默认值用源码片段还原，多行表达式也不会被截断。
+
 输出格式:
     nodes:
       planner_reactive:
         params:
-          max_speed: {type: float, default: 1.2, file: ...}
+          max_speed: {type: float, default: 1.2}
 """
 import argparse
+import ast
 import os
-import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PKG = os.path.join(ROOT, 'ros2_ws/src/drone_sim/drone_sim')
 OUT = os.path.join(ROOT, 'catalog/params.yaml')
 
-# declare_parameter('name', default) / declare_parameter('name', default)  (无类型声明)
-PATTERN = re.compile(r"declare_parameter\(\s*['\"]([^'\"]+)['\"]\s*(?:,\s*([^)]+))?\)")
+# 不是飞行节点的辅助模块（没有 Node 子类，或只是工具函数）
+SKIP = {'__init__.py', 'px4_interface.py', 'paths.py'}
 
 
-def infer_type(default_literal):
-    if default_literal is None:
-        return 'unknown'
-    v = default_literal.strip()
-    if v.startswith(('True', 'False')):
-        return 'bool'
-    if v.startswith(("'", '"')):
-        return 'str'
-    if re.fullmatch(r'-?\d+', v):
-        return 'int'
-    if re.fullmatch(r'-?\d*\.\d+(e-?\d+)?', v, re.I):
-        return 'float'
+def _const_type(node):
+    """把 AST 常量节点映射成类型名；非常量（表达式）返回 expr。"""
+    if isinstance(node, ast.Constant):
+        v = node.value
+        if isinstance(v, bool):
+            return 'bool'
+        if isinstance(v, int):
+            return 'int'
+        if isinstance(v, float):
+            return 'float'
+        if isinstance(v, str):
+            return 'str'
     return 'expr'
+
+
+def _call_args(node):
+    """取出 declare_parameter 的 (name, default_node)。支持位置参数与 value= 关键字。"""
+    name_node = None
+    default_node = None
+    if node.args:
+        name_node = node.args[0]
+        if len(node.args) >= 2:
+            default_node = node.args[1]
+    for kw in node.keywords:
+        if kw.arg in ('value', 'default_value'):
+            default_node = kw.value
+    return name_node, default_node
+
+
+def collect_file(path, src):
+    try:
+        tree = ast.parse(src)
+    except SyntaxError as e:
+        print(f'  ! 跳过无法解析的文件 {path}: {e}')
+        return {}
+
+    params = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        f = node.func
+        # 只认 xxx.declare_parameter(...) / declare_parameter(...)
+        is_decl = (isinstance(f, ast.Attribute) and f.attr == 'declare_parameter') or \
+                  (isinstance(f, ast.Name) and f.id == 'declare_parameter')
+        if not is_decl:
+            continue
+
+        name_node, default_node = _call_args(node)
+        if not (isinstance(name_node, ast.Constant) and isinstance(name_node.value, str)):
+            continue
+
+        default_src = None
+        ptype = 'unknown'
+        if default_node is not None:
+            default_src = ast.get_source_segment(src, default_node) or None
+            ptype = _const_type(default_node)
+
+        params[name_node.value] = {
+            'type': ptype,
+            'default': default_src.strip() if default_src else None,
+        }
+    return params
 
 
 def collect():
     result = {}
     for fn in sorted(os.listdir(PKG)):
-        if not fn.endswith('.py') or fn in ('__init__.py', 'px4_interface.py'):
+        if not fn.endswith('.py') or fn in SKIP:
             continue
         path = os.path.join(PKG, fn)
-        node = fn[:-3]
         with open(path) as f:
             src = f.read()
-        params = {}
-        for m in PATTERN.finditer(src):
-            name, default = m.group(1), m.group(2)
-            params[name] = {
-                'type': infer_type(default),
-                'default': default.strip() if default else None,
-                'file': f'ros2_ws/src/drone_sim/drone_sim/{fn}',
-            }
+        params = collect_file(path, src)
         if params:
-            result[node] = {'params': params}
+            result[fn[:-3]] = {'params': params}
     return result
 
 
@@ -75,6 +125,9 @@ def to_yaml(data):
         for name in sorted(data[node]['params']):
             p = data[node]['params'][name]
             default = p['default'] if p['default'] is not None else 'null'
+            # 表达式默认值里可能带冒号/逗号，统一加引号，避免 YAML 解析歧义
+            if p['type'] == 'expr' and default != 'null':
+                default = f'"{default}"'
             lines.append(f"      {name}: {{type: {p['type']}, default: {default}}}")
     lines.append('')
     return '\n'.join(lines)

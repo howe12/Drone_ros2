@@ -3,6 +3,7 @@
 #
 #   bash scripts/clean_sim.sh          # 清理并报告结果
 #   bash scripts/clean_sim.sh --quiet  # 静默（供其他脚本调用）
+#   bash scripts/clean_sim.sh --keep-logs  # 保留最近 3 个 .ulg 飞行日志
 #
 # ⚠️ 教训（本项目真实踩过）:
 #   1. 用 `pkill -x gz` 清理**无效** —— 真正的进程是 `ruby .../bin/gz sim ...`,
@@ -12,8 +13,15 @@
 #   3. 之前多次"同一命令里既有 pkill 又有程序名"导致把自己杀掉，务必分开写。
 set -u
 QUIET=0
-[ "${1:-}" = "--quiet" ] && QUIET=1
+KEEP_LOGS=0
+for a in "$@"; do
+    case "$a" in
+        --quiet) QUIET=1 ;;
+        --keep-logs) KEEP_LOGS=1 ;;
+    esac
+done
 say() { [ "$QUIET" -eq 1 ] || printf '%s\n' "$*"; }
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 # 注意: pgrep -c 无匹配时仍会打印 0 并返回非零, 不能用 `|| echo 0` (会得到 "0\n0")
 count() { local n; n=$(pgrep -cf "$1" 2>/dev/null); echo "${n:-0}"; }
@@ -56,6 +64,29 @@ after_gz=$(count "gz si[m]")
 after_px4=$(count "px4_sitl_default/bin/p[x]4")
 after_agent=$(count_exact "MicroXRCEAgent")
 say "清理后: gz=$after_gz px4=$after_px4 agent=$after_agent"
+
+# 5) 清理 PX4 飞行日志（.ulg）
+#    背景：SITL 的 logger 默认 SDLOG_MODE=0（解锁即记录、上锁即停），
+#    长时测试会在 build/px4_sitl_default[/instance_N]/log/ 下堆出 GB 级文件
+#    （实测 262 个 / 8.57 GB，最大单个 997 MB），直接吃掉仓库所在磁盘。
+#    新启动已默认关闭（见 patches/0024 + run_simulation.sh），这里清历史遗留。
+ULGDIR="$ROOT_DIR/PX4-Autopilot/build"
+if [ -d "$ULGDIR" ]; then
+    total=$(find "$ULGDIR" -name '*.ulg' 2>/dev/null | wc -l)
+    if [ "$total" -gt 0 ]; then
+        if [ "$KEEP_LOGS" -eq 1 ]; then
+            say "清理 .ulg: 共 $total 个，保留最近 3 个"
+            find "$ULGDIR" -name '*.ulg' -printf '%T@ %p\n' 2>/dev/null \
+                | sort -rn | tail -n +4 | cut -d' ' -f2- \
+                | while IFS= read -r f; do rm -f -- "$f"; done
+        else
+            say "清理 .ulg: 共 $total 个，全部删除（--keep-logs 可保留最近 3 个）"
+            find "$ULGDIR" -name '*.ulg' -delete 2>/dev/null
+        fi
+        left=$(find "$ULGDIR" -name '*.ulg' 2>/dev/null | wc -l)
+        say "  剩余 .ulg: $left"
+    fi
+fi
 
 if [ "$after_gz" -eq 0 ] && [ "$after_px4" -eq 0 ] && [ "$after_agent" -eq 0 ]; then
   say "✅ 无残留"

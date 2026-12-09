@@ -137,6 +137,8 @@ echo "[3/6] 应用本地适配补丁 (无 sudo 环境)..."
 git -C PX4-Autopilot apply "$ROOT/patches/0001-px4-sitl-gazebo-classic-gstreamer-off.patch" 2>/dev/null || echo "  补丁1已应用, 跳过"
 # E1: 新增 gz_x500_lidar_2d 机架 (4012, ROMFS 显式列表注册)
 git -C PX4-Autopilot apply "$ROOT/patches/0008-px4-gz-lidar-airframe.patch" 2>/dev/null || echo "  补丁8已应用, 跳过"
+# E2: 关闭 SITL 飞行日志（SDLOG_MODE=-1）；长时测试实测会堆到 8.57 GB
+git -C PX4-Autopilot apply "$ROOT/patches/0024-px4-disable-ulog-sitl.patch" 2>/dev/null || echo "  补丁24已应用, 跳过"
 SGC=PX4-Autopilot/Tools/simulation/gazebo-classic/sitl_gazebo-classic
 git -C "$SGC" apply "$ROOT/patches/0002-sitl-gazebo-classic-qt5-fix.patch" 2>/dev/null || echo "  补丁2已应用, 跳过"
 # SITL 不需要 NuttX。**必须移除它的 .git**：

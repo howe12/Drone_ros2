@@ -1,0 +1,15 @@
+diff --git a/ROMFS/px4fmu_common/init.d-posix/px4-rc.params b/ROMFS/px4fmu_common/init.d-posix/px4-rc.params
+index d05f501..b384326 100644
+--- a/ROMFS/px4fmu_common/init.d-posix/px4-rc.params
++++ b/ROMFS/px4fmu_common/init.d-posix/px4-rc.params
+@@ -3,3 +3,10 @@
+ 
+ #param set-default MAV_SYS_ID $((px4_instance+1))
+ #param set-default IMU_INTEG_RATE 250
++
++# 关闭 SITL 飞行日志(.ulg)。
++#   SDLOG_MODE=-1 = disabled; 0 = 解锁即记录(默认), 2 = 全程记录
++#   依据 src/modules/logger/params.c:68 (@value -1 disabled, @reboot_required true)
++#   必须在启动脚本里设 —— 运行中改无效。实测长时测试会堆到 8.57 GB / 262 个文件。
++#   需要日志时由 scripts/run_simulation.sh 按 DRONE_KEEP_ULOG=1 注释掉本行。
++param set SDLOG_MODE -1

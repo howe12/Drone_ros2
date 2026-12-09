@@ -113,7 +113,7 @@ python3 tools/gen_params.py          # 重新生成
 python3 tools/gen_params.py --check  # CI 校验是否与代码一致
 ```
 
-内容：14 个节点 / 84 个参数，含 `type` 与 `default`。
+内容：15 个节点 / 92 个参数，含 `type` 与 `default`（以 `gen_params.py` 生成结果为准）。
 课程 agent 用它生成"调参练习"（例如 `planner_reactive.safe_dist` 1.2→3.0 会怎样）。
 
 > 待补充（v2）：每个参数加 `effect`（调大/调小的定性影响）与 `range`。
@@ -145,7 +145,7 @@ python3 tools/gen_params.py --check  # CI 校验是否与代码一致
 - ✅ `px4_interface.py`：唯一 PX4 接口
 - ✅ 2 个节点完成迁移并**飞行验证**：`offboard_demo`、`waypoint_mission`
   （证据：`logs/smoke_iface.log`、`logs/smoke_wp2.log`）
-- ✅ `tools/gen_params.py` + `catalog/params.yaml`（当前 15 节点 / 88 参数，以 `gen_params.py` 生成结果为准）
+- ✅ `tools/gen_params.py` + `catalog/params.yaml`（当前 15 节点 / 92 参数，以 `gen_params.py` 生成结果为准）
 - ✅ `catalog/scenarios.yaml`（13 场景，含实测指标与坑）
 
 ### 待办（按优先级）
@@ -153,7 +153,7 @@ python3 tools/gen_params.py --check  # CI 校验是否与代码一致
 |---|---|---|
 | 1 | 迁移剩余 6 个节点到 `PX4Interface` | `formation_follower` / `aruco_precision_landing` / `bt_mission` / `swarm_agent` / `planner_reactive` / `safety_supervisor` |
 | 2 | 实现 `tools/grade.py` + `tests/` | N 次运行、输出 JSON/MD 报告、CI 可跑 |
-| 3 | `docs/TUNING.md` | 84 个参数的效果/范围（人工判断） |
+| 3 | `docs/TUNING.md` | 92 个参数的效果/范围（人工判断） |
 | 4 | 处理 Gazebo Classic 死路径 | 包已从机器移除，但脚本/README 仍宣称可用 |
 | 5 | `archive/`：ego_planner 集成、vio_evaluator | 非可用功能，但有教学价值 |
 | 6 | 故障实验室（6 个真实坑） | 素材已在 `scenarios.yaml` 的 `pitfalls` 里 |

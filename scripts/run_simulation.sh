@@ -99,6 +99,24 @@ xtd2)
         echo "装好后重跑本命令。classic 平台不受影响: bash scripts/run_simulation.sh classic"
         exit 1
     fi
+    # E2: 飞行日志开关（.ulg 会按 GB 级增长，实测曾堆到 4 GB+）
+    #   SDLOG_MODE 是 @reboot_required 参数（PX4 src/modules/logger/params.c:68：
+    #   -1=disabled, 0=解锁即记录, 1=开机到首次上锁...），运行中改无效，
+    #   只能在 PX4 启动脚本里设。
+    #   ⚠ 坑：SITL 的 instance_N/etc 是**指向源码 ROMFS 的符号链接**，
+    #        改 build/.../etc 下的副本不会生效，必须改 ROMFS 源文件。
+    #   补丁 0024 默认写 -1；这里按 DRONE_KEEP_ULOG=1 覆盖成 0（让"看飞行日志"的实验可复现）。
+    RC_PARAMS="$ROOT/PX4-Autopilot/ROMFS/px4fmu_common/init.d-posix/px4-rc.params"
+    if [ -f "$RC_PARAMS" ]; then
+        sed -i '/^# >>> DRONE_SIM ULOG/,/^# <<< DRONE_SIM ULOG/d' "$RC_PARAMS"
+        if [ "${DRONE_KEEP_ULOG:-0}" = "1" ]; then
+            printf '%s\n' '# >>> DRONE_SIM ULOG' 'param set SDLOG_MODE 0' '# <<< DRONE_SIM ULOG' >> "$RC_PARAMS"
+            echo "[xtd2] 飞行日志: 开启（DRONE_KEEP_ULOG=1，解锁后写入 .ulg）"
+        else
+            printf '%s\n' '# >>> DRONE_SIM ULOG' 'param set SDLOG_MODE -1' '# <<< DRONE_SIM ULOG' >> "$RC_PARAMS"
+            echo "[xtd2] 飞行日志: 关闭（需要时设 DRONE_KEEP_ULOG=1）"
+        fi
+    fi
     echo "[xtd2] 模型: $MODEL  世界: ${WORLD:-aruco}  PX4: $ROOT/PX4-Autopilot"
     # 命名空间与 PX4 实际模型名一致: {model去掉gz_前缀}_{id} (如 x500_mono_cam_0)
     NS="${MODEL#gz_}_0"
