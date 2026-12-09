@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>drone_sim_cpp</name>
+  <version>0.1.0</version>
+  <description>
+    C++ 节点集：演示 PX4 外部自定义飞行模式（external mode）。
+    Python 没有 px4_ros2_cpp 绑定，因此交互 PX4 注册接口的示例必须用 C++。
+  </description>
+  <maintainer email="dev@example.com">Drone_ros2 maintainers</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>px4_msgs</depend>
+  <depend>px4_ros2_cpp</depend>
+  <depend>eigen3_cmake_module</depend>
+  <depend>Eigen3</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
