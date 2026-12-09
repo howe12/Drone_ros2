@@ -182,9 +182,13 @@ fi
 
 if [ "$NEED_LIO" = "1" ]; then
     echo "[6.4/6] Point-LIO ROS2 (E5 3D激光惯性里程计, 锁定 commit 59d327bf)..."
+    # E3: 稀疏检出。该仓库 493 MB，其中 image/ 246 MB 是 README 里的 4 个演示 GIF
+    #     (90/75/51/22 MB) + 2 个 PNG，真正的源码只有 0.5 MB。
+    #     用 --filter=blob:none --sparse 跳过这些二进制，克隆体积降到约 5 MB。
     if [ ! -d third_party/point_lio_ros2 ]; then
-        git clone --depth 1 https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2 \
-        || git clone --depth 1 https://ghfast.top/https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2
+        git clone --filter=blob:none --sparse --depth 1 https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2 \
+        || git clone --filter=blob:none --sparse --depth 1 https://ghfast.top/https://github.com/thamyis100/point_lio_ros2.git third_party/point_lio_ros2
+        git -C third_party/point_lio_ros2 sparse-checkout set --no-cone '/*' '!image/'
     fi
     # livox_ros_driver2 消息桩包已入库 (ros2_ws/src/livox_ros_driver2_stub), 无需 Livox SDK
 fi
