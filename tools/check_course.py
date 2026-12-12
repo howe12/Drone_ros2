@@ -19,10 +19,9 @@ COURSE = DOCS / "course"
 SCENARIOS = ROOT / "catalog" / "scenarios.yaml"
 
 MIN_LINES = 900
-SECTION_ORDER = [
-    "本章问题", "学习目标", "前置", "本章地图",
-    "你可能卡在这里", "任务卡", "检查清单", "分层练习", "自查", "小结",
-]
+# 开头允许两种写法：四段式（旧）或一段"开课前"（新，2026-12 起推荐）
+OPENING_ANY = ["开课前", "课前描述", "导语", "本章问题"]
+TAIL_ORDER = ["你可能卡在这里", "任务卡", "检查清单", "分层练习", "自查", "小结"]
 
 
 def load_scenarios():
@@ -45,14 +44,16 @@ def check_chapter(path, scenarios):
     num = path.name.split("-")[0]
     problems = []
 
-    # 1) 十段顺序
+    # 1) 开头（任一种）+ 章尾六段，且顺序正确
     h2 = [l for l in lines if l.startswith("## ")]
-    idx = [next((i for i, h in enumerate(h2) if key in h), None) for key in SECTION_ORDER]
-    missing = [k for k, i in zip(SECTION_ORDER, idx) if i is None]
+    if not any(k in h for h in h2 for k in OPENING_ANY):
+        problems.append(f"缺开头段：需要 {'/'.join(OPENING_ANY[:3])} 之一")
+    idx = [next((i for i, h in enumerate(h2) if key in h), None) for key in TAIL_ORDER]
+    missing = [k for k, i in zip(TAIL_ORDER, idx) if i is None]
     if missing:
         problems.append(f"缺段：{'、'.join(missing)}")
     elif not all(a < b for a, b in zip(idx, idx[1:])):
-        problems.append("段落顺序不对")
+        problems.append("章尾段落顺序不对")
 
     # 2) 末张任务卡必须是无 AI 区
     cards = [i for i, l in enumerate(lines) if l.startswith("### 任务卡")]
