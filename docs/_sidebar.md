@@ -39,6 +39,7 @@
   - [课程编写简则（给 agent）](AUTHORING_BRIEF.md)
   - [工程侧更新计划](ENGINEERING_PLAN.md)
   - [交接给 Agent 的 Prompt](AGENT_PROMPTS.md)
+  - [章节审核台账](REVIEW_LOG.md)
   - [章节模板](course/_template.md)
   - [操作手册](OPERATIONS.md)
   - [平台契约 Platform API](PLATFORM_API.md)
