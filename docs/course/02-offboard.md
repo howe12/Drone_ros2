@@ -4,7 +4,7 @@
 
 ## 本章问题
 
-第 1 章你已经让飞机飞起来了，用的是现成的 `offboard_demo`。但换一个任务（比如飞到指定点后悬停），就要自己写节点。本章解决三个问题：
+第 1 章我们已经让飞机飞起来了，用的是现成的 `offboard_demo`。但换一个任务（比如飞到指定点后悬停），就要自己写节点。本章解决三个问题：
 
 1. PX4 为什么愿意听一个外部程序的话，需要满足什么条件（Offboard 三要素）。
 2. 为什么课程要求所有 PX4 交互都走 `PX4Interface`，而不是自己建发布者。
@@ -24,13 +24,13 @@
 
 ## 前置与回顾
 
-第 1 章你已经：跑通整条链路、完成一次自动起降、用 `grade.py` 拿到 3/3 PASS。
+第 1 章我们已经：跑通整条链路、完成一次自动起降、用 `grade.py` 拿到 3/3 PASS。
 
 本章依赖这些产出：`ros2 topic list | grep fmu` 能看到话题；`ros2 topic echo /x500_0/fmu/out/vehicle_status --once` 能看到 `arming_state` 和 `nav_state`。如果这两步还不通，先回第 1 章排障。
 
 ## 本章地图
 
-| 步骤 | 你做什么 | 拿到的证据 |
+| 步骤 | 我们做什么 | 拿到的证据 |
 |---|---|---|
 | 1 | 观察飞行中 `arming_state` / `nav_state` 变化 | 状态值 1→2→1、`nav_state=14` |
 | 2 | 用 `PX4Interface` 写 30 行 `hover_node` | 飞机起飞到 3m 再降落 |
@@ -44,7 +44,7 @@
 |---|---|---|
 | **Offboard 模式** | 由外部程序接管控制权的飞行模式 | 2.2 节 |
 | **心跳（Heartbeat）** | 持续发布的控制模式消息，证明"外部控制器还活着" | 2.2 节 |
-| **设定点（Setpoint）** | 你希望飞机达到的目标位置/速度 | 2.2 节 |
+| **设定点（Setpoint）** | 我们希望飞机达到的目标位置/速度 | 2.2 节 |
 | **预流（Pre-stream）** | 切 Offboard 前先持续发一段时间设定点 | 2.2 节 |
 | **NED 坐标系** | 北-东-地，z 向下为正；与 Gazebo 的 ENU 相反 | 2.3 节 |
 | **EKF** | PX4 内部的状态估计器，融合传感器算位置；原点可能被重置 | 2.4 节（门控） |
@@ -81,7 +81,7 @@ ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0 -p circle_duratio
 ros2 topic echo /x500_0/fmu/out/vehicle_status --fields arming_state nav_state
 ```
 
-你会看到 `arming_state` 从 1（上锁）变 2（解锁），`nav_state` 变为 14（Offboard），最后 `arming_state` 回到 1（降落上锁）。
+我们会看到 `arming_state` 从 1（上锁）变 2（解锁），`nav_state` 变为 14（Offboard），最后 `arming_state` 回到 1（降落上锁）。
 
 <!-- SCREENSHOT_PLACEHOLDER
 id: shot-ch02-status-echo
@@ -160,7 +160,7 @@ ros2 run drone_sim hover_node --ros-args -p target_system:=1
 
 ### 2.1 Offboard 是什么
 
-Offboard 是 PX4 的一种飞行模式：控制权从遥控/飞控内部逻辑，交给外部程序（你的 ROS2 节点）。
+Offboard 是 PX4 的一种飞行模式：控制权从遥控/飞控内部逻辑，交给外部程序（我们的 ROS2 节点）。
 
 但 PX4 不轻信外部程序，它要求三个动作，且**顺序不能颠倒**：
 
@@ -176,7 +176,7 @@ caption: 图 2.2 Offboard 控制闭环：节点、MicroXRCEAgent、PX4、Gazebo 
 alt: Offboard 控制闭环图，ROS2 节点发布 OffboardControlMode 与 TrajectorySetpoint 经 Agent 到 PX4，PX4 返回 vehicle_status 与 vehicle_local_position，PX4 再驱动 Gazebo 中模型
 prompt: |
   技术教材插图，白底，扁平化风格，中文标注，无真人无卡通无水印。
-  左侧 "ROS2 节点（你的任务程序）"，中间 "MicroXRCEAgent（UDP 8888）"，右侧 "PX4 SITL"，下方 "Gazebo（物理世界）"。
+  左侧 "ROS2 节点（我们的任务程序）"，中间 "MicroXRCEAgent（UDP 8888）"，右侧 "PX4 SITL"，下方 "Gazebo（物理世界）"。
   从节点到 PX4 两条向右箭头，分别标 "OffboardControlMode（心跳, 10Hz）" 与 "TrajectorySetpoint（目标）"，再一条标 "VehicleCommand（切 Offboard / 解锁）"；
   从 PX4 到节点两条向左箭头，标 "vehicle_status（arming_state / nav_state）" 与 "vehicle_local_position（x/y/z）"；
   PX4 与 Gazebo 之间双向箭头标 "传感器数据 / 电机指令"。
@@ -277,7 +277,7 @@ PX4 判断"外部控制器还活着"的方式很朴素：**看设定点话题有
 COM_OBL_RC_ACT = 3    # 或 4（场地小就直接降）
 ```
 
-> **这是一个"默认值不安全"的典型例子**：不动它也能飞，出事时才知道它不会救你。
+> **这是一个"默认值不安全"的典型例子**：不动它也能飞，出事时才知道它不会救我们。
 
 **所以"发一次设定点"不够**——必须在超时内持续重发。课程节点用 10Hz 定时器，远超 1s 要求。
 
@@ -323,7 +323,7 @@ if self.tick > 20 and self.tick - self.last_cmd_tick >= 10:
 
 ### 2.8 从 NED 到 ENU：一次完整的换算
 
-`PX4Interface` 封装了转换，但你得知道它做了什么，否则调试时看不懂数字。
+`PX4Interface` 封装了转换，但我们得知道它做了什么，否则调试时看不懂数字。
 
 | 量 | ENU（gz） | NED（PX4） |
 |---|---|---|
@@ -343,7 +343,7 @@ ned_z = -enu_z
 
 **速度**要分两层：机体系速度 `(前, 右, 下)` 需按航向旋转才能变成世界系（`body_to_world_vel`）。
 
-**自检方法**：让飞机朝北飞 1 米，看 NED 的 `x` 是否增加 1。如果 `y` 增加，说明你写成了旋转。
+**自检方法**：让飞机朝北飞 1 米，看 NED 的 `x` 是否增加 1。如果 `y` 增加，说明我们写成了旋转。
 
 ### 2.9 三种设定点：位置、速度、保持
 
@@ -362,7 +362,7 @@ def heartbeat_velocity(self, vx, vy, vz_down, yaw=0.0):
     mode.velocity = True          # ← 必须与 TrajectorySetpoint 内容一致
 ```
 
-**如果模式字段和设定点内容不一致会怎样**：飞控按"位置"解读你发的"速度"，结果飞机往错误的方向飞。**而且不报错**——这是又一处静默失败。
+**如果模式字段和设定点内容不一致会怎样**：飞控按"位置"解读我们发的"速度"，结果飞机往错误的方向飞。**而且不报错**——这是又一处静默失败。
 
 **怎么选**：
 
@@ -390,7 +390,7 @@ self.target = [self.target[i] + d[i] / dist_sp * step for i in range(3)]
 
 **推进的本质**是给飞控一个"可跟随"的目标——每秒最多移动 `speed` 米。
 
-**这等价于在位置环外面又套了一个"速度限制"**。你也可以用速度设定点直接表达，但推进式的好处是：**目标点本身是连续的，天然避免了位置跳变**。
+**这等价于在位置环外面又套了一个"速度限制"**。我们也可以用速度设定点直接表达，但推进式的好处是：**目标点本身是连续的，天然避免了位置跳变**。
 
 **代价**：滞后。目标点永远比真实目标慢一点——这就是第 12 章"跟踪滞后"误差的来源。
 
@@ -485,7 +485,7 @@ how: |
 
 **原因**：`OffboardControlMode` 里置位的是 `position = True`，而 `TrajectorySetpoint` 里填的是速度（2.9 节）。
 
-**飞控的行为**：它以为你给的是"目标位置"，于是把 `(vx, vy, vz)` 当成"要去的地方"——数值上的小速度变成了"附近的一个点"，飞机就往那个方向飞。
+**飞控的行为**：它以为我们给的是"目标位置"，于是把 `(vx, vy, vz)` 当成"要去的地方"——数值上的小速度变成了"附近的一个点"，飞机就往那个方向飞。
 
 **诊断**：
 
@@ -498,7 +498,7 @@ ros2 topic echo <ns>/fmu/in/trajectory_setpoint --once
 
 **这个坑为什么难查**：没有报错、没有警告，飞机确实在动，只是动得不对。
 
-**教训**：**Offboard 的所有"静默错误"都长一个样——飞机能动，但不按你想的动。** 所以每次改控制方式，都要用最简场景（悬停/单轴移动）先验证一次。
+**教训**：**Offboard 的所有"静默错误"都长一个样——飞机能动，但不按我们想的动。** 所以每次改控制方式，都要用最简场景（悬停/单轴移动）先验证一次。
 
 ## 4. 进阶
 
@@ -528,7 +528,7 @@ ros2 topic echo <ns>/fmu/in/trajectory_setpoint --once
 
 | | Offboard（本章） | 自定义模式（第 14 章） |
 |---|---|---|
-| 控制逻辑在哪 | 你的 ROS2 节点 | 飞控内部 |
+| 控制逻辑在哪 | 我们的 ROS2 节点 | 飞控内部 |
 | 通信断了 | 触发 failsafe（默认悬停） | **照常飞**（逻辑在飞控里） |
 | 修改成本 | 改代码重跑 | 要重编固件 |
 | 开发门槛 | 低 | 高 |
@@ -632,7 +632,7 @@ self.dlog = lambda s: self.get_logger().info(s)   # 同时写文件
 - [ ] 我能复现并修复 QoS RELIABLE 导致的死锁
 - [ ] 我能关掉 AI，独立写出 hover_node 并跑通
 
-> AI 可以解释 `actuator` 这类字段差异、指出你代码的问题，但**不替你写实现**；任务卡 3 起为无 AI 区。
+> AI 可以解释 `actuator` 这类字段差异、指出我们代码的问题，但**不替我们写实现**；任务卡 3 起为无 AI 区。
 > 规则见 [AI 使用指南](AI_GUIDE.md)。
 
 - [ ] 我能说出 Offboard 的三个动作及正确顺序
@@ -694,7 +694,7 @@ self.dlog = lambda s: self.get_logger().info(s)   # 同时写文件
 
 本章把第 1 章"会用"推进到"会写"：Offboard 三要素、NED 坐标、统一接口与两类典型故障（QoS 死锁、EKF 原点重置）都已在代码层面固化。
 
-现在你能控制单机按自己的逻辑飞。但真正的任务往往需要**多个航点**和轨迹可视化，也需要把状态机变成可配置的描述，而不是硬编码——这是第 3、4 章的内容（传感器与航点任务）。
+现在我们能控制单机按自己的逻辑飞。但真正的任务往往需要**多个航点**和轨迹可视化，也需要把状态机变成可配置的描述，而不是硬编码——这是第 3、4 章的内容（传感器与航点任务）。
 
 [下一章：传感器话题桥接 →](course/03-sensors.md)
 
@@ -838,9 +838,9 @@ def send_command(self, command, p1=0.0, p2=0.0):
     self.pub_cmd.publish(c)
 ```
 
-**对比一下 `PX4Interface` 替你做了什么**：
+**对比一下 `PX4Interface` 替我们做了什么**：
 
-| 你本来要处理 | 接口里 |
+| 我们本来要处理 | 接口里 |
 |---|---|
 | 两套 QoS 预设（错一个就死锁/静默） | `QOS_PUB` / `QOS_SUB` |
 | 时间戳单位（**微秒**，不是纳秒/毫秒） | 各方法内部 |
@@ -968,10 +968,10 @@ ros2 topic echo /x500_0/pose --once
 
 | 结果 | 结论 |
 |---|---|
-| 数值变了 | 飞机在动 → 只是没到你想的地方（目标点问题） |
+| 数值变了 | 飞机在动 → 只是没到我们想的地方（目标点问题） |
 | 数值没变 | 飞控拒绝了指令 → 看 PX4 日志 |
 
-**到这一步还没动**，就看 PX4 自己的日志（不是你的节点日志）：
+**到这一步还没动**，就看 PX4 自己的日志（不是我们的节点日志）：
 
 ```bash
 tail -50 logs/px4_*.log | grep -iE "reject|fail|failsafe"
