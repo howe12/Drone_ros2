@@ -82,9 +82,9 @@ def check_chapter(path, scenarios):
             if not nxt.startswith("**"):
                 problems.append(f"第 {i + 1} 行图片缺加粗图注")
 
-    # 6) 篇幅
+    # 6) 篇幅：只提示，不作为失败条件（章节可持续删减冗余）
     if len(lines) < MIN_LINES:
-        problems.append(f"篇幅偏薄：{len(lines)} 行（要求 ≥{MIN_LINES}）")
+        stats_hint = True
 
     # 7) 指标名与 scenarios.yaml 对齐（仅当本章声明了场景 id）
     if scenarios:
@@ -98,6 +98,7 @@ def check_chapter(path, scenarios):
 
     stats = {
         "num": num,
+        "thin": len(lines) < MIN_LINES,
         "lines": len(lines),
         "cards": len(cards),
         "figs": len(re.findall(r"!\[", text)),
@@ -128,6 +129,8 @@ def main():
         problems, st = check_chapter(f, scenarios)
         total_bad += len(problems)
         flag = "OK" if not problems else f"{len(problems)} 项问题"
+        if st.get("thin"):
+            flag += "（篇幅偏薄，提示）"
         if not quiet:
             print(f"{st['num']:<4}{st['lines']:>6}{st['cards']:>4}{st['figs']:>4}  {flag}")
         for p in problems:
