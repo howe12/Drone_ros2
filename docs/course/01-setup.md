@@ -2,49 +2,13 @@
 
 > 难度 L0 · 对应场景 `ctrl.takeoff_hover_land` · 10 分钟（环境已装好）／1–2 小时（含编译）
 
-## 本章问题
+## 导语
 
-我们敲下第三条命令。几秒后弹出一个窗口——一架橙色的四旋翼停在地上，一动不动。
+这一节课我们让整套系统真正跑起来：启动 Gazebo 与 PX4，用一条命令把飞机送上天，再用判分系统确认"它确实飞对了"。这是全课程唯一一次"先跑通、后理解"的安排——先拿到能看见的结果，再回头拆开看这条链路是怎么搭起来的。
 
-我们盯着它，心里没底：接下来会发生什么？是谁在让它动？要是它真飞起来，我怎么知道飞对了，而不是碰巧？
+跑通之后，我们会依次看清四件事：三个程序各自负责什么、消息怎么在两块之间流动、一条启动命令背后做了什么、以及怎么用四组证据判断每一步是否成功。这些是后面所有章节的地基：SLAM 建图、双机编队，用的都是这条链路，只是换了机型和算法节点。
 
-这一章先不解释原理。先让它飞，再回头解释每一步。
-
-要解决三个问题：
-
-1. 怎么让整套环境跑起来，让飞机真的动。
-2. 飞机动起来的时候，背后是哪几个程序在协作。
-3. 怎么判断一次飞行真的成功。
-
-这三件事做完，我们就有了整门课的地基：一条能跑通、能验证、能扩展的数据链路。第 7 章的 SLAM 建图、第 12 章的双机编队，用的都是它，只是换了机型和算法节点。
-
-## 学习目标
-
-| 维度 | 学习前 | 学习后 |
-|---|---|---|
-| 认知定位 | 以为仿真就是"打开 Gazebo 看个动画" | 理解 Gazebo 只是物理世界，飞控另有其人 |
-| 链路理解 | 说不清 PX4、Gazebo、ROS2 谁跟谁说话 | 能画出 `Gazebo ↔ PX4 ↔ Agent ↔ 我们的节点` 四段链路 |
-| 环境能力 | 环境装到哪一步全靠运气 | 能用锁版本+补丁的方式，可复现地还原环境 |
-| 动手能力 | 只会复制别人的命令 | 能改参数跑出不同高度/半径的飞行 |
-| 排障能力 | 报错就懵 | 能定位"端口被占/缺库/解锁被拒"三类起步故障 |
-
-## 前置知识
-
-需要会 Linux 基本命令（`cd`、`ls`、`grep`）和 Python 基础语法。不要求 ROS2 或 PX4 经验。
-
-**先跑，再懂。** 第 1 节把飞机送上天，第 2 节才解释为什么。第 2 节有些名词第一遍看不懂是正常的——第 2 章会系统展开，这里只求混个脸熟，别在第一遍就卡住。
-
-## 本章地图
-
-| 步骤 | 我们做什么 | 拿到的证据 |
-|---|---|---|
-| 1.1–1.2 | 装环境、启动仿真栈 | 日志出现 `Ready for takeoff!` |
-| 1.3 | 让飞机起飞、悬停、降落 | 日志四行 + 窗口里的爬升 |
-| 1.4 | 跑判分 | 三个指标全 PASS |
-| 2 | 回头解释刚才发生了什么 | 能画出四段链路 |
-| 3 | 改参数、造故障、修故障 | 能独立排障 |
-
----
+需要的基础只有：会用终端、能看懂 Python 的基本语法。**环境必须先装好**——如果还没装，本节 1.1 给了安装命令，装完再回来。
 
 ## 1. 先让它飞起来（最小路径）
 
@@ -82,7 +46,7 @@ bash scripts/run_simulation.sh xtd2
 [px4_launch-3] INFO  [commander] Ready for takeoff!
 ```
 
-日志里有两个名词。**世界（world）**是场景——地面、障碍、靶标；`aruco` 是一个地面摆着 ArUco 方形靶标的世界（第 6 章精准降落要用它）。**模型（model）**是飞机的三维外形加物理参数；`x500` 是 PX4 的标准四旋翼模型，"500"指 **500mm 轴距**（对角两个电机的间距），是行业常见的机架尺寸级别。
+日志里有两个名词。**世界（world）**是场景——地面、障碍、靶标；`aruco` 是一个地面摆着 ArUco 方形靶标的世界（后面做精准降落时要用它）。**模型（model）**是飞机的三维外形加物理参数；`x500` 是 PX4 的标准四旋翼模型，"500"指 **500mm 轴距**（对角两个电机的间距），是行业常见的机架尺寸级别。
 
 <!-- SCREENSHOT_PLACEHOLDER
 id: shot-ch01-stack-ready
@@ -125,8 +89,8 @@ ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0 -p circle_duratio
 **看懂这段日志的四件事**：
 
 - **解锁 / 上锁（arm / disarm）**：解锁 = 允许电机转动，飞机才能飞；上锁 = 电机停转。出于安全，飞机在地面默认上锁。
-- **Offboard 模式**：一种"由外部程序接管控制"的飞行模式——我们的节点发目标，PX4 负责执行。它为什么需要心跳和预流，第 2 章展开。
-- **为什么高度写成 -5.0**：PX4 用 NED 坐标（北-东-地），**z 向下为正**，所以 5m 高度写作 z=-5；Gazebo 用相反的 ENU（z 向上为正）。先记这一句，第 2 章细讲。
+- **Offboard 模式**：一种"由外部程序接管控制"的飞行模式——我们的节点发目标，PX4 负责执行。它为什么需要心跳和预流，后面会展开。
+- **为什么高度写成 -5.0**：PX4 用 NED 坐标（北-东-地），**z 向下为正**，所以 5m 高度写作 z=-5；Gazebo 用相反的 ENU（z 向上为正）。先记这一句，后面会细讲。
 - **解锁被拒怎么办**：PX4 解锁前会做**预检**（preflight：EKF 是否收敛、传感器是否健康）。不过就拒绝解锁——等 10–20 秒让估计收敛再试，通常就好。
 
 ### 1.4 用判分系统证明它成功
@@ -168,7 +132,7 @@ how: |
 
 1. **飞控不能被任务逻辑拖累**：姿态控制需要 250Hz–1kHz 稳定周期，和视觉算法同进程会因卡顿失稳。
 2. **物理环境可替换**：换仿真器或接真机时，PX4 与我们的节点都不用改——SITL 与真机共用同一份固件，差别只在数据来源。
-3. **算法可独立叠加**：我们的节点只依赖话题，因此第 7 章 SLAM、第 13 章集群可以逐步加，不必重写底层。
+3. **算法可独立叠加**：我们的节点只依赖话题，因此 SLAM、集群这些任务可以逐步加，不必重写底层。
 
 **先补两个背景事实**
 
@@ -196,7 +160,7 @@ how: |
 | **XTDrone2** | 北大团队的仿真平台：机型/世界/通信/控制节点，本课程的平台层 |
 | **colcon** | ROS2 的编译工具，`colcon build` 编译工作区 |
 
-它们串起来是一条链路：Gazebo ↔ PX4 ↔ Agent ↔ 我们的 ROS2 节点。第 1 章会把这条链路画出来。
+它们串起来是一条链路：Gazebo ↔ PX4 ↔ Agent ↔ 我们的 ROS2 节点。下一小节会把这条链路画出来。
 
 #### 一条控制指令的完整旅程
 
@@ -218,7 +182,7 @@ how: |
 **这条链路说明三件事**：
 
 1. **我们只控制"目标"**，剩下的（该倾斜多少、电机转多快）飞控全包了；
-2. **每一层都有延迟**（第 3 章的控制带宽表就是这么来的）；
+2. **每一层都有延迟**（各环节频率不同的原因就在这里）；
 3. **任一环断了，整条链就断**——这也是为什么"没反应"要逐段排查，不能只看最后一步。
 
 #### 为什么要有这么多层
@@ -264,7 +228,7 @@ ros2 topic list | grep fmu      # 栈启动后应出现 /x500_0/fmu/... 系列�
 | `/x500_0/fmu/out/vehicle_local_position` | PX4 → 节点 | 局部坐标 x/y/z（NED，z 向下为正） |
 | `/x500_0/fmu/in/trajectory_setpoint` | 节点 → PX4 | 目标位置/速度 |
 
-查看状态：`ros2 topic echo /x500_0/fmu/out/vehicle_status --once`。`arming_state` 为 1 表示上锁、2 表示解锁；`nav_state` 为 14 表示 Offboard 模式。这两个字段是后续判断飞机状态的基础（第 2 章详述）。
+查看状态：`ros2 topic echo /x500_0/fmu/out/vehicle_status --once`。`arming_state` 为 1 表示上锁、2 表示解锁；`nav_state` 为 14 表示 Offboard 模式。这两个字段是后续判断飞机状态的基础（后面会详述）。
 
 ### 2.3 一条启动命令做了什么
 
@@ -379,8 +343,8 @@ bash scripts/run_simulation.sh xtd2 gz_x500_depth indoor1   # Harmonic 平台
 
 **两个补丁值得单独看**：
 
-- **0011（`/clock` 桥接）**：没有它，所有依赖仿真时间的节点都会静默失效（第 7 章）。
-- **0010（每实例工作目录）**：没有它，多机的 `parameters.bson` 会互相覆盖（第 12 章）。
+- **0011（`/clock` 桥接）**：没有它，所有依赖仿真时间的节点都会静默失效（后面做 SLAM 时会遇到）。
+- **0010（每实例工作目录）**：没有它，多机的 `parameters.bson` 会互相覆盖（后面做多机时会遇到）。
 
 **这两条都是"不修就静默坏"，靠报错根本查不出来**——所以课程把它们固化成补丁，而不是写进文档让人手动做。
 
@@ -507,30 +471,7 @@ ros2 run drone_sim offboard_demo --ros-args \
 
 **要点**：高度误差用 Gazebo 世界系真值算。PX4 局部坐标经过 EKF 估计，原点重置会让坐标"瞬移"（见 2.1），数字随之失真——第 4、7 章会反复遇到。
 
-### 案例 2：参数变体——改高度与画圆
-
-**背景**：想飞 8m 并画 10 秒圆，确认参数化接口够用。
-
-```bash
-ros2 run drone_sim offboard_demo --ros-args \
-  -p px4_ns:=/x500_0 -p takeoff_altitude:=8.0 \
-  -p circle_radius:=5.0 -p circle_speed:=0.5 -p circle_duration:=10.0
-```
-
-`offboard_demo` 可调参数：
-
-| 参数 | 默认值 | 含义 |
-|---|---|---|
-| `takeoff_altitude` | 5.0 | 起飞高度（m） |
-| `circle_radius` | 3.0 | 画圆半径（m） |
-| `circle_speed` | 0.3 | 画圆角速度（rad/s） |
-| `circle_duration` | 25.0 | 画圆时长（s，0 跳过） |
-| `px4_ns` | `''` | 命名空间（话题前缀）；单机留空由 launch 自动给话题改名，多机显式写 `/x500_0` |
-| `target_system` | 1 | 目标飞机编号（MAV_SYS_ID）；多机时命令必须发给对应编号，第 N 架的编号是 N+1 |
-
-**要点**：`circle_speed` 是**角速度**——每秒转多少弧度。0.3 rad/s ≈ 17°/s，转一整圈（2π≈6.28 弧度）约 21 秒，所以画圆耗时 ≈ `2π / circle_speed`。扩学里"观察遥测 x/y"的**遥测**，指飞机实时回传的数据（这里就是 `vehicle_local_position` 话题）。参数写进命令而非源码，第 4 章航点、第 10 章行为树沿用此思路。
-
-### 案例 3：故障复现——Agent 缺失导致"节点空转"
+### 案例 2：故障复现——Agent 缺失导致"节点空转"
 
 **背景**：只看到"等待 PX4 状态"，飞机不动，但不报明显错误。
 
@@ -557,53 +498,9 @@ how: |
 
 **图 1.5　Agent 一停，话题立刻消失，节点只能空转。**
 
-**要点**：排障顺序为"先看代理在不在 → 再看话题在不在 → 最后看 QoS 与状态字段"。**QoS** 是 ROS2 的通信可靠性策略，两端设置不匹配会静默收不到消息（第 2 章详讲）。此路径在第 7、12 章同样适用。
+**要点**：排障顺序为"先看代理在不在 → 再看话题在不在 → 最后看 QoS 与状态字段"。**QoS** 是 ROS2 的通信可靠性策略，两端设置不匹配会静默收不到消息（后面会详讲）。这条排查路径对 SLAM 与多机同样适用。
 
-### 案例 4：多机命名空间推导（为第 12 章预热）
-
-机型名去掉 `gz_` 加实例号：
-
-```text
-gz_x500            → /x500_0
-gz_x500_mono_cam   → /x500_mono_cam_0
-gz_x500_lidar_3d   → /x500_lidar_3d_0
-```
-
-第 N 架实例号是 N，第二架 `/x500_1` 的 `target_system` 必须为 2。本章先用单机熟悉 `/x500_0`；第 12 章命名空间写错会直接导致"2 号机不解锁"。
-
-### 案例 5：桥接报 `failed to load transport plugin`
-
-**现象**：仿真起来了，但 ROS2 侧一条 `/fmu/` 话题都没有；桥接节点日志含糊地报插件加载失败。
-
-**原因**：`ros_gz` 版本与 Gazebo 版本不匹配（2.6 节）——多半是装了 apt 的 Fortress 版。
-
-**诊断**：
-
-```bash
-gz sim --versions                        # 确认是 8.x
-ros2 pkg prefix ros_gz_bridge            # 看是 apt 包还是工作空间
-```
-
-如果 `ros2 pkg prefix` 指向 `/opt/ros/humble`，说明用的是 apt 版本。
-
-**修复**：卸载 apt 版 `ros-humble-ros-gz*`，用 `GZ_VERSION=harmonic` 源码编译。
-
-### 案例 6：`gz sim` 起不来，报与显示相关
-
-**现象**：命令行启动，Gazebo 窗口不出现；日志提到 `DISPLAY`、`X11` 或 `EGL`。
-
-**原因**：无图形环境下启动 GUI，或 `DISPLAY` 未设置。
-
-**诊断与处理**：
-
-```bash
-echo $DISPLAY          # 应为 :0 之类
-gz sim -s -r world.sdf # 只跑服务端（无界面），用于无头验证
-```
-
-**为什么值得提**：本仓库的判分脚本需要 GUI（`DISPLAY=:0`），但**服务端能跑不代表 GUI 能跑**——这两个问题要分开排查。
-
-### 案例 7：`Package 'drone_sim' not found`
+### 案例 3：`Package 'drone_sim' not found`
 
 **现象**：刚 `colcon build` 成功，但 `ros2 run drone_sim ...` 报找不到包。
 
@@ -627,7 +524,7 @@ echo $AMENT_PREFIX_PATH | tr ':' '\n' | grep -E "ros2_ws|opt/ros"
 
 **为什么值得单列这个案例**：它是本章最高频的入门卡点，而且**错误信息完全不提示"我们没 source"**。
 
-### 案例 8：改了 Python 代码但行为没变
+### 案例 4：改了 Python 代码但行为没变
 
 **现象**：改了节点代码，`ros2 run` 后行为还是旧的。
 
@@ -771,250 +668,8 @@ ls -l ros2_ws/install/drone_sim/lib/python3.*/site-packages/drone_sim/<文件名
 
 本章完成了环境复现和一次自动起降，并用判分拿到可核验的指标：高度误差 0.3m、耗时 18.6s、3/3 PASS。
 
-飞机能飞了，但我们还不知道它**为什么**听话：节点在请求解锁前做了什么判断、NED 下 `z` 为什么是负的、EKF 原点重置会怎样影响定位。这些是第 2 章的内容。
+飞机能飞了，但我们还不知道它**为什么**听话：节点在请求解锁前做了什么判断、NED 下 `z` 为什么是负的、EKF 原点重置会怎样影响定位。这些后面会讲。
 
 [下一章：Offboard 控制与 PX4Interface →](course/02-offboard.md)
 
 ---
-
-## 附录 A：仓库目录结构
-
-第一次 clone 下来会看到一堆目录，这张表说明每个是干什么的。
-
-| 目录 | 内容 | 要不要动 |
-|---|---|---|
-| `PX4-Autopilot/` | PX4 固件源码（SITL 编译产物在这里） | 打补丁时才动 |
-| `Micro-XRCE-DDS-Agent/` | Agent 源码（通常用预编译版即可） | 一般不动 |
-| `third_party/` | XTDrone2、VINS-Fusion、ego-planner 等上游代码 | 打补丁时才动 |
-| `ros2_ws/` | 课程自己的 ROS2 工作区（节点、launch、config、models） | **主要改这里** |
-| `patches/` | 19 个补丁（第 2.8 节） | 只读 |
-| `scripts/` | 启动/录屏/判分/同步等 20 个脚本 | 可读可改 |
-| `tools/` | `grade.py`、`gen_params.py` 等 Python 工具 | 只读 |
-| `catalog/` | `scenarios.yaml`、`params.yaml`（唯一事实源） | **不要手改**（由脚本生成） |
-| `docs/` | 课程站点与全部文档 | 改文档时动这里 |
-| `logs/` | 运行日志（判分读这里） | 可清 |
-| `maps/` | 建图产物（`.pgm` + `.yaml`） | 可清 |
-| `screenshots/` | 截图素材 | 只增 |
-| `videos/` | 录屏素材（`.mp4` / `.gif`） | 可清（大） |
-| `weights/` | 模型权重（YOLO 等，数百 MB） | 只读 |
-
-**注意两类"大且可清"的目录**：`logs/`（几十 MB）、`videos/`（几十 MB）、`weights/`（数百 MB 到 GB）。**clone 后如果空间紧张，先看这三个。**
-
-**课程自己的代码在哪**：
-
-```text
-ros2_ws/src/drone_sim/
-├── drone_sim/        ← 14 个节点的 Python 源码
-│   ├── px4_interface.py          所有节点的公共入口（第 2 章）
-│   ├── offboard_demo.py          首飞演示
-│   ├── waypoint_mission.py       航点（第 4 章）
-│   ├── yolo_detector.py          检测（第 5 章）
-│   ├── aruco_precision_landing.py 降落（第 6 章）
-│   ├── lidar3d_adapter.py       点云适配（第 7 章）
-│   ├── odom_to_tf.py            里程计转 TF（第 7 章）
-│   ├── vio_evaluator.py         VIO 评测（第 8 章）
-│   ├── planner_reactive.py      反应式避障（第 9 章）
-│   ├── ego_bridge.py            ego-planner 桥接（第 9 章）
-│   ├── bt_mission.py            行为树（第 10 章）
-│   ├── safety_supervisor.py     安全监督（第 11 章）
-│   ├── formation_follower.py    编队（第 12 章）
-│   ├── swarm_agent.py           集群（第 13 章）
-│   └── vtol_demo.py             VTOL（第 14 章）
-├── launch/           ← 启动文件
-├── config/           ← YAML 配置（任务、slam_toolbox、VINS 等）
-└── models/           ← 模型权重（YOLO）
-```
-
-**一个规律**：**每章对应一个节点文件**。想深挖哪章，直接读对应文件。
-
-## 附录 B：常用命令速查
-
-### 环境
-
-```bash
-source /opt/ros/humble/setup.bash
-source <仓库>/ros2_ws/install/setup.bash
-echo $AMENT_PREFIX_PATH | tr ':' '\n' | grep -E "ros2_ws|opt/ros"
-```
-
-### 编译
-
-```bash
-cd <仓库>/ros2_ws
-colcon build --symlink-install              # 全量
-colcon build --packages-select drone_sim    # 只编本包
-```
-
-### 启动
-
-```bash
-bash scripts/run_simulation.sh xtd2 gz_x500 aruco          # 平台 机型 世界
-bash scripts/clean_sim.sh                                   # 清残留进程
-bash scripts/run_yolo.sh <image_topic> [model] [classes]
-```
-
-### 观察
-
-```bash
-ros2 topic list | grep fmu
-ros2 topic hz <topic>
-ros2 topic echo <topic> --once
-ros2 topic info -v <topic>                  # 看 QoS
-ros2 param list <node>
-ros2 node list
-ros2 pkg executables drone_sim
-```
-
-### TF
-
-```bash
-ros2 run tf2_tools view_frames              # 生成 frames.pdf
-ros2 run tf2_ros tf2_echo map base_link
-```
-
-### 判分
-
-```bash
-bash scripts/grade.sh --list
-bash scripts/grade.sh --scenario <id> --runs 3 --json out.json --md out.md
-```
-
-### 排障（本课程常用）
-
-```bash
-ps -ef | grep -E "px4|gz sim|MicroXRCE" | grep -v grep    # 看残留
-bash scripts/clean_sim.sh                                  # 清场
-bash scripts/sim2real_check.sh                             # 环境自检
-```
-
-**注意最后一条**：`ps | grep` 里带上 `grep -v grep` 是为了排除 grep 自己——**这是 shell 里最常见的误判来源**。
-
----
-
----
-
-## 附录 C：从零安装的完整步骤
-
-假设我们有一台干净的 **Ubuntu 22.04**。按顺序做，每步都有验证点。
-
-### 步骤 0：系统依赖
-
-```bash
-sudo apt update
-sudo apt install -y git curl build-essential python3-pip
-```
-
-**验证**：`python3 --version` 应 ≥ 3.10。
-
-### 步骤 1：ROS2 Humble
-
-按官方文档安装（`docs.ros.org` 的 Humble 安装页）。
-
-```bash
-source /opt/ros/humble/setup.bash
-```
-
-**验证**：
-
-```bash
-ros2 --version          # 有输出即成功
-printenv | grep ROS_DISTRO   # 应显示 humble
-```
-
-**常见问题**：装了 Iron/Jazzy 却以为在跑 Humble。**版本对不上，`px4_msgs` 编译会失败。**
-
-### 步骤 2：Gazebo Harmonic
-
-```bash
-bash scripts/install_gz_harmonic.sh
-```
-
-**验证**：
-
-```bash
-gz sim --versions       # 应显示 8.x
-```
-
-**为什么不是 Fortress**：`ros_gz` 需要按 Harmonic 编译（第 2.6 节）。
-
-### 步骤 3：克隆仓库
-
-```bash
-git clone https://github.com/howe12/Drone_ros2.git
-cd Drone_ros2
-```
-
-### 步骤 4：一键复现工作区
-
-```bash
-bash scripts/setup_workspace.sh
-```
-
-这个脚本做四件事：
-
-| 动作 | 说明 |
-|---|---|
-| 克隆 PX4-Autopilot | 锁定 `v1.15.4`（含子模块） |
-| 克隆第三方 | XTDrone2、VINS-Fusion、ego-planner 等（锁定 commit） |
-| 应用 19 个补丁 | 见第 2.8 节的分类 |
-| 编译 | `px4_msgs`、`ros_gz`（`GZ_VERSION=harmonic`）、`drone_sim` |
-
-**这一步最慢**（首次约 20–60 分钟，取决于网络）。
-
-**如果卡在克隆**：脚本注释里给了镜像方案（`ghfast.top` 前缀），并把 SHA 校验保留——**镜像只加速，不降低完整性要求**。
-
-### 步骤 5：编译本项目
-
-```bash
-cd ros2_ws
-colcon build --symlink-install
-source install/setup.bash
-```
-
-**验证**：
-
-```bash
-ros2 pkg executables drone_sim | wc -l    # 应为 14
-```
-
-### 步骤 6：自检
-
-```bash
-bash scripts/sim2real_check.sh    # 应为 9 通过 0 失败
-```
-
-### 步骤 7：首飞
-
-```bash
-bash scripts/run_simulation.sh xtd2 gz_x500 aruco
-# 新终端
-source /opt/ros/humble/setup.bash && source ros2_ws/install/setup.bash
-ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0
-```
-
-**验证**：日志出现 `Ready for takeoff!`，飞机起飞、画圆、降落。
-
-### 七步的验证点汇总
-
-| 步 | 验证命令 | 合格标准 |
-|---|---|---|
-| 0 | `python3 --version` | ≥ 3.10 |
-| 1 | `printenv \| grep ROS_DISTRO` | humble |
-| 2 | `gz sim --versions` | 8.x |
-| 3 | `ls PX4-Autopilot 2>/dev/null` | 目录存在 |
-| 4 | `ls patches/*.patch \| wc -l` | 19 |
-| 5 | `ros2 pkg executables drone_sim \| wc -l` | 14 |
-| 6 | `bash scripts/sim2real_check.sh` | 9 通过 |
-| 7 | 日志 | `Ready for takeoff!` |
-
-**任何一步不过，不要往下走。** 后面的所有奇怪现象都可能是前一步的残留。
-
-### 三个最常见的安装失败
-
-| 现象 | 原因 | 处理 |
-|---|---|---|
-| `colcon build` 报 `px4_msgs` 找不到 | ROS 版本不是 Humble | 检查 `ROS_DISTRO` |
-| 桥接报 `failed to load transport plugin` | `ros_gz` 不是按 Harmonic 编的 | 重编，确认 `GZ_VERSION=harmonic` |
-| `ros2 pkg` 找不到 `drone_sim` | 没 source 或 source 顺序反了 | 见第 2.9 节 |
-
-**这三条覆盖了 90% 的安装问题**——因为它们分别是"版本错、编译参数错、环境变量错"。

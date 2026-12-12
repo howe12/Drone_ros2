@@ -37,6 +37,39 @@ def load_scenarios():
     return {s["id"]: [m["name"] for m in (s.get("metrics") or [])] for s in data}
 
 
+
+# ---------- 文风与引用检查（R4/R12/R14） ----------
+FORWARD_OK = ("下一章", "小结", "全书地图")
+META_PATTERNS = ["但要知道", "先问", "记住这", "注意："]
+PERSON_EXCEPT = ("你可能卡在这里",)
+
+
+def style_checks(num, lines):
+    """只扫正文：跳过代码块、行内代码、表格。"""
+    problems, in_fence = [], False
+    for i, line in enumerate(lines, 1):
+        if line.lstrip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence or line.lstrip().startswith("|"):
+            continue
+        plain = re.sub(r"`[^`]*`", "", line)
+        if any(k in line for k in PERSON_EXCEPT):
+            continue
+        # 前向引用：第 N 章，N 大于本章号
+        for m in re.finditer(r"第\s*(\d{1,2})\s*章", plain):
+            n = int(m.group(1))
+            if n > int(num) + 1 and not any(k in line for k in FORWARD_OK):
+                problems.append(f"第{i}行 前向引用第 {n} 章")
+        # 指挥读者
+        for k in META_PATTERNS:
+            if k in plain:
+                problems.append(f"第{i}行 指挥读者句式「{k}」")
+        # 人称
+        if "你" in plain:
+            problems.append(f"第{i}行 使用了「你」")
+    return problems
+
 def check_chapter(path, scenarios):
     """返回 (问题列表, 统计信息)。"""
     text = path.read_text(encoding="utf-8")
@@ -54,6 +87,9 @@ def check_chapter(path, scenarios):
         problems.append(f"缺段：{'、'.join(missing)}")
     elif not all(a < b for a, b in zip(idx, idx[1:])):
         problems.append("章尾段落顺序不对")
+
+    # 1.5) 文风与引用（R4/R12/R14）
+    problems += style_checks(num, lines)
 
     # 2) 末张任务卡必须是无 AI 区
     cards = [i for i, l in enumerate(lines) if l.startswith("### 任务卡")]
