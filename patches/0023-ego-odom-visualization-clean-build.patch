@@ -1,16 +1,35 @@
 diff --git a/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt b/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt
-index 7a8b1b8..78df1f7 100644
+index 7a8b1b8..788bc6c 100644
 --- a/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt
 +++ b/src/uav_simulator/Utils/odom_visualization/CMakeLists.txt
-@@ -59,7 +59,10 @@ list(APPEND CMAKE_PREFIX_PATH ${PROJECT_ROOT_DIR}/install)
+@@ -57,9 +57,29 @@ get_filename_component(SOURCE_CMAKELIST_DIR "${CMAKE_SOURCE_DIR}" ABSOLUTE)
+ get_filename_component(PROJECT_ROOT_DIR "${SOURCE_CMAKELIST_DIR}/../../../.." ABSOLUTE)
+ list(APPEND CMAKE_PREFIX_PATH ${PROJECT_ROOT_DIR}/install)
  
++# pose_utils 的库在安装后位于 <prefix>/lib/pose_utils/libpose_utils.so。
++# 上游写死了 ${PROJECT_ROOT_DIR}/install/pose_utils/lib/pose_utils/libpose_utils.so，
++# 而 PROJECT_ROOT_DIR 算出来是 ego_planner 源码根（不是工作区根），干净机器上必然不存在。
++# 另外 pose_utils 只用 ament_package()、没有导出 CMake config，find_package 也查不到，
++# 因此这里直接在 AMENT_PREFIX_PATH 中定位实际安装的 .so。
++set(POSE_UTILS_LIB "")
++foreach(_pfx $ENV{AMENT_PREFIX_PATH})
++  if(EXISTS "${_pfx}/lib/pose_utils/libpose_utils.so")
++    set(POSE_UTILS_LIB "${_pfx}/lib/pose_utils/libpose_utils.so")
++    break()
++  endif()
++endforeach()
++if(NOT POSE_UTILS_LIB)
++  set(POSE_UTILS_LIB "${CMAKE_INSTALL_PREFIX}/../pose_utils/lib/pose_utils/libpose_utils.so")
++endif()
++if(NOT EXISTS "${POSE_UTILS_LIB}")
++  message(FATAL_ERROR "找不到 libpose_utils.so，请先构建 pose_utils（它在同一个 base-paths 里）")
++endif()
++message(STATUS "odom_visualization: 链接 ${POSE_UTILS_LIB}")
++
  target_link_libraries(odom_visualization
    ${ARMADILLO_LIBRARIES}
 -  ${PROJECT_ROOT_DIR}/install/pose_utils/lib/pose_utils/libpose_utils.so
-+  # 上游这里硬编码了 ${PROJECT_ROOT_DIR}/install/pose_utils/lib/pose_utils/libpose_utils.so，
-+  # 那是 ROS1 时代的预先编译产物，干净机器上必然不存在 -> 链接失败。
-+  # 改为按 colcon 的包名链接，依赖由 package.xml 声明后自动解析。
-+  pose_utils
++  ${POSE_UTILS_LIB}
  )
  
  # 安装目标

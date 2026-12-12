@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
 # 一键复现 Drone_ros2 工作区 (Ubuntu 22.04 + ROS2 Humble)
-# 用法: bash scripts/setup_workspace.sh
+# 用法: bash scripts/setup_workspace.sh [--profile full|platform|minimal] [--fresh-build]
 # 说明: 第三方仓库不入库, 由本脚本按锁定版本克隆;
 #       本地适配修改以 patches/ 形式保存并自动应用。
 # ============================================================
@@ -14,8 +14,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 #              跳过 Point-LIO / VINS-Fusion / Ego-Planner（约省 690 MB 源码 + 大量构建时间）
 #   minimal  : 只装能跑通 L0–L2（起飞/航点/视觉基础）的最小集合
 PROFILE="${PROFILE:-full}"
+FRESH_BUILD="${FRESH_BUILD:-0}"
 while [ $# -gt 0 ]; do
     case "$1" in
+        --fresh-build) FRESH_BUILD=1; shift ;;
         --profile)   PROFILE="$2"; shift 2 ;;
         --profile=*) PROFILE="${1#*=}"; shift ;;
         *)           shift ;;
@@ -256,6 +258,27 @@ if gz sim --version 2>/dev/null | grep -q "Gazebo Sim"; then
            --packages-up-to ros_gz_bridge ros_gz_sim ros_gz_image )
     # PX4 需重配置以编译 gz_bridge 模块 (依赖 gz-transport13)
     ( cd PX4-Autopilot && cmake -B build/px4_sitl_default && ninja -C build/px4_sitl_default -j"$NPROC" )
+fi
+
+# 清理"包搬过家"留下的失效缓存。
+#   现象：CMake Error: The source ".../src/livox_ros_driver2_stub/CMakeLists.txt"
+#         does not match the source ".../third_party/livox_ros_driver2_stub/..." used to generate cache
+#   原因：包目录移动过，ros2_ws/build/<pkg>/CMakeCache.txt 仍记着旧路径，
+#        CMake 拒绝在同一 build 目录里换源 → 该包失败 → 其余包被 colcon 中止(SIGINT)。
+echo "[6.1/6] 检查失效的构建缓存（包目录搬家/被删）..."
+for d in ros2_ws/build/*/; do
+    [ -f "$d/CMakeCache.txt" ] || continue
+    _src=$(grep -m1 '^CMAKE_HOME_DIRECTORY:INTERNAL=' "$d/CMakeCache.txt" 2>/dev/null | cut -d= -f2-)
+    if [ -n "$_src" ] && [ ! -d "$_src" ]; then
+        _pkg=$(basename "$d")
+        echo "  - $_pkg: 缓存指向已不存在的 $_src，删除后重建"
+        rm -rf "$d" "ros2_ws/install/$_pkg"
+    fi
+done
+
+if [ "$FRESH_BUILD" = "1" ]; then
+    echo "[6.2/6] --fresh-build: 清空 ros2_ws/build 与 install 后重编"
+    rm -rf ros2_ws/build ros2_ws/install ros2_ws/log
 fi
 
 # 按档位拼装 base-paths：只构建已安装的部分（缺目录时 colcon 会报错）
