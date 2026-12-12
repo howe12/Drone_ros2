@@ -65,7 +65,7 @@ gz_x500_mono_cam   → /x500_mono_cam_0
 
 ```bash
 source /opt/ros/humble/setup.bash
-source <仓库路径>/ros2_ws/install/setup.bash
+source ~/Drone_ros2/ros2_ws/install/setup.bash
 
 ros2 topic hz /x500_mono_cam_0/camera/image_raw
 ```

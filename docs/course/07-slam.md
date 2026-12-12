@@ -72,7 +72,7 @@ ros2 topic hz /x500_lidar_2d_0/scan
 
 ```bash
 source /opt/ros/humble/setup.bash
-source <仓库路径>/ros2_ws/install/setup.bash
+source ~/Drone_ros2/ros2_ws/install/setup.bash
 ros2 launch drone_sim slam_2d.launch.py
 ```
 

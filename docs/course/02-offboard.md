@@ -71,7 +71,7 @@ bash scripts/run_simulation.sh xtd2
 
 ```bash
 source /opt/ros/humble/setup.bash
-source <仓库路径>/ros2_ws/install/setup.bash
+source ~/Drone_ros2/ros2_ws/install/setup.bash
 ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0 -p circle_duration:=0.0
 ```
 

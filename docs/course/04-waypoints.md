@@ -52,7 +52,7 @@ bash scripts/run_simulation.sh xtd2 gz_x500 aruco
 
 # 终端 B：任务
 source /opt/ros/humble/setup.bash
-source <仓库路径>/ros2_ws/install/setup.bash
+source ~/Drone_ros2/ros2_ws/install/setup.bash
 ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_0 mission:=square speed:=1.0
 ```
 

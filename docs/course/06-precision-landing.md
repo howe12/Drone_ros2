@@ -75,7 +75,7 @@ ros2 topic hz /x500_mono_cam_down_0/camera/image_raw
 
 ```bash
 source /opt/ros/humble/setup.bash
-source <仓库路径>/ros2_ws/install/setup.bash
+source ~/Drone_ros2/ros2_ws/install/setup.bash
 ros2 run drone_sim aruco_precision_landing --ros-args -p camera_ns:=/x500_mono_cam_down_0
 ```
 
