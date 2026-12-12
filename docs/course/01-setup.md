@@ -114,7 +114,7 @@ ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0 -p circle_duratio
 [drone_sim_offboard_demo]: 已降落并上锁, 演示完成 ✔
 ```
 
-这四行日志后面会反复用到。现在先记住它们的样子，第 2 节逐行拆。
+这四行日志后面会反复用到。先看清它们长什么样，第 2 节会逐行拆开。
 
 飞机起飞后的画面（真实运行截图）：
 

@@ -175,7 +175,7 @@ ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_0   # 0 号机
 self.declare_parameter('target_system', 2)    # 跟随机 MAV_SYS_ID = 实例号+1 (关键!)
 ```
 
-**记住换算：`target_system = 实例号 + 1`**，因为 MAV_SYS_ID 从 1 开始、实例号从 0 开始。
+换算关系是：`target_system = 实例号 + 1`，因为 MAV_SYS_ID 从 1 开始、实例号从 0 开始。
 
 ### 2.4 `parameters.bson`：多实例共享目录的灾难
 
@@ -278,7 +278,7 @@ err = math.sqrt((self.pos.x - goal[0]) ** 2 +
                 (self.pos.z - goal[2]) ** 2)
 ```
 
-注意：`self.pos` 和 `goal` **都在跟随者的局部系**里，所以这个误差是"跟随者离它的目标设定点有多远"，**不是"实际队形与期望队形的偏差"**。
+这里 `self.pos` 和 `goal` **都在跟随者的局部系**里，所以这个误差是"跟随者离它的目标设定点有多远"，**不是"实际队形与期望队形的偏差"**。
 
 | 口径 | 含义 | 用途 |
 |---|---|---|

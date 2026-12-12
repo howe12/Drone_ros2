@@ -209,7 +209,7 @@ PX4 本地坐标是 **NED**（North-East-Down，北-东-地）：**z 向下为�
 
 **图 2.3　官方画的 NED 与 ENU：同一个"上"，一个写成负数，一个写成正数。**
 
-*图源：PX4-Autopilot 文档 `docs/assets/advanced/ENU-NED.png`，CC BY 4.0。记住结论：PX4 里飞 5m 高写 z=-5，Gazebo 里写 z=+5。*
+*图源：PX4-Autopilot 文档 `docs/assets/advanced/ENU-NED.png`，CC BY 4.0。结论是：PX4 里飞 5m 高写 z=-5，Gazebo 里写 z=+5。*
 
 ### 2.3 为什么必须用 PX4Interface
 
