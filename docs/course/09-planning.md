@@ -101,7 +101,7 @@ ros2 run drone_sim planner_reactive --ros-args \
 ### 1.3 判分
 
 ```bash
-python3 tools/grade.py --scenario plan.obstacle_avoidance --runs 3
+bash scripts/grade.sh --scenario plan.obstacle_avoidance --runs 3
 ```
 
 | 指标 | 阈值 | 怎么取数 |
@@ -904,7 +904,7 @@ metrics:
 ### 第五步：跑三次，再定 status
 
 ```bash
-python3 tools/grade.py --scenario <你的场景> --runs 3
+bash scripts/grade.sh --scenario <你的场景> --runs 3
 ```
 
 **三次都过 → `verified`；有失败 → `unverified` 并写清原因**（第 16 章的原则）。

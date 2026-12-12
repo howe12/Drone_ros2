@@ -20,7 +20,7 @@
 
 | 维度 | 学习前 | 学习后 |
 |---|---|---|
-| 多机架构 | 以为多机就是多开一个终端 | 知道每架 = 独立 PX4 实例 + 命名空间 + 工作目录 + SYS_ID |
+| 多机架构 | 以为多机就是多开一个终端 | 知道每架 = 独立 PX4 实例 + 命名空间 + 工作目录 + MAV_SYS_ID |
 | 命令路由 | 不知道命令怎么找到目标机 | 理解 MAVLink 按 `MAV_SYS_ID` 路由，写错就被别的机吃掉 |
 | 坐标系 | 以为所有飞机共用一个原点 | 知道**每架机体的局部原点在自己的出生点** |
 | 编队控制 | 以为直接跟随就行 | 能写出"领航位姿 + 偏移"的目标生成与推进 |
@@ -101,7 +101,7 @@ ros2 run drone_sim formation_follower --ros-args \
 ### 1.4 判分
 
 ```bash
-python3 tools/grade.py --scenario multi.formation --runs 3
+bash scripts/grade.sh --scenario multi.formation --runs 3
 ```
 
 | 指标 | 阈值 | 怎么取数 |
@@ -161,8 +161,8 @@ ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_0   # 0 号机
 每条 `VehicleCommand` 都带一个 `target_system` 字段，PX4 只执行"发给自己的"命令：
 
 ```text
-0 号机 SYS_ID = 1
-1 号机 SYS_ID = 2
+0 号机 MAV_SYS_ID = 1
+1 号机 MAV_SYS_ID = 2
 ```
 
 **所以给 1 号机的命令，`target_system` 必须是 2。**
@@ -175,7 +175,7 @@ ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_0   # 0 号机
 self.declare_parameter('target_system', 2)    # 跟随机 MAV_SYS_ID = 实例号+1 (关键!)
 ```
 
-**记住换算：`target_system = 实例号 + 1`**，因为 SYS_ID 从 1 开始、实例号从 0 开始。
+**记住换算：`target_system = 实例号 + 1`**，因为 MAV_SYS_ID 从 1 开始、实例号从 0 开始。
 
 ### 2.4 `parameters.bson`：多实例共享目录的灾难
 
@@ -554,7 +554,7 @@ offset   = (0,2) − (2,0) = (-2, +2)
 
 | 误解 | 实际情况 |
 |---|---|
-| "多机就是多开几个终端" | 需要实例、命名空间、工作目录、SYS_ID、DDS 会话五重隔离 |
+| "多机就是多开几个终端" | 需要实例、命名空间、工作目录、MAV_SYS_ID、DDS 会话五重隔离 |
 | "话题分开就够了" | PX4 层还要靠 `target_system` 路由 |
 | "所有飞机共用一个坐标原点" | 每架局部原点在自己的出生点 |
 | "offset 就是队形偏移" | 还要减掉出生点间距（本章勘误） |
@@ -584,11 +584,11 @@ offset   = (0,2) − (2,0) = (-2, +2)
 
 | 段 | 内容 |
 |---|---|
-| 1 要实现的功能 | 起双机，验证实例/命名空间/工作目录/SYS_ID/DDS 五项都独立 |
+| 1 要实现的功能 | 起双机，验证实例/命名空间/工作目录/MAV_SYS_ID/DDS 五项都独立 |
 | 2 通信骨架/前置 | `multi_vehicle.launch.py num:=2` |
 | 3 AI 提示 | 先自己查，再问：<br>"我怎么确认两架飞机的 PX4 实例是独立的？我打算查（贴你的方法）。请只指出我漏了哪个维度的验证。**不要给命令。**" |
-| 4 执行步骤 | ① 起栈 ② 查两机话题 ③ 查两机 SYS_ID ④ 查实例进程与工作目录 ⑤ 记录成表 |
-| 5 验收标准 | □ 两机话题前缀不同 □ SYS_ID 分别为 1/2 □ 两个 px4 进程、两个工作目录 |
+| 4 执行步骤 | ① 起栈 ② 查两机话题 ③ 查两机 MAV_SYS_ID ④ 查实例进程与工作目录 ⑤ 记录成表 |
+| 5 验收标准 | □ 两机话题前缀不同 □ MAV_SYS_ID 分别为 1/2 □ 两个 px4 进程、两个工作目录 |
 | 6 原理 + 扩学 | 教**多机五重隔离**。扩学：不隔离工作目录会先坏哪个参数？ |
 
 ### 任务卡 2：让队形误差达标
@@ -610,7 +610,7 @@ offset   = (0,2) − (2,0) = (-2, +2)
 | 2 通信骨架/前置 | 只改一个参数 |
 | 3 AI 提示 | 先观察，再问：<br>"我把跟随机 target_system 设成 1 后，2 号机不解锁，0 号机出现重复解锁（贴日志）。请只解释：命令为什么被 0 号机执行？**一句话。**" |
 | 4 执行步骤 | ① 改参数 ② 跑 ③ 记两机行为 ④ 改回 ⑤ 验证正常 |
-| 5 验收标准 | □ 能复现不解锁 □ 能指出 0 号机异常 □ 能说出 SYS_ID 换算规则 |
+| 5 验收标准 | □ 能复现不解锁 □ 能指出 0 号机异常 □ 能说出 MAV_SYS_ID 换算规则 |
 | 6 原理 + 扩学 | 教**MAVLink 路由**。扩学：三机时 2 号机该写几？ |
 
 ### 任务卡 4：算清 offset 与出生间距
@@ -682,7 +682,7 @@ offset   = (0,2) − (2,0) = (-2, +2)
 1. 多机的五重隔离分别是什么？
 2. `-i N` 控制什么？
 3. `PX4_UXRCE_DDS_NS` 有什么用？
-4. SYS_ID 与实例号的换算关系？
+4. MAV_SYS_ID 与实例号的换算关系？
 5. 命令被别机吃掉的根本原因？
 6. `parameters.bson` 冲突为什么难发现？
 7. 每架飞机的局部原点在哪？
@@ -723,7 +723,7 @@ offset   = (0,2) − (2,0) = (-2, +2)
 | `takeoff_altitude` | 5.0 | 起飞高度 |
 | `cruise_speed` | 2.5 | 巡航速度（须快于领航机） |
 | `spawn_x` | 2.0 | 跟随机出生点（仅日志用） |
-| `target_system` | 2 | 跟随机 SYS_ID = 实例号+1 |
+| `target_system` | 2 | 跟随机 MAV_SYS_ID = 实例号+1 |
 
 ### 启动参数（`multi_vehicle.launch.py`）
 
@@ -763,7 +763,7 @@ ros2 topic list | grep -E "/x500_[01]/fmu" | head
 
 **只有一个命名空间** → `num:=2` 没生效，或 launch 参数写错。
 
-### 检查二：SYS_ID 是不是 1 和 2
+### 检查二：MAV_SYS_ID 是不是 1 和 2
 
 ```bash
 ros2 topic echo /x500_0/fmu/out/vehicle_status --once --field system_id
@@ -808,7 +808,7 @@ ps -ef | grep "px4 -i" | grep -v grep
 ### 一条命令看全貌
 
 ```bash
-# 一次性打出两机的位置、SYS_ID、解锁状态
+# 一次性打出两机的位置、MAV_SYS_ID、解锁状态
 for ns in /x500_0 /x500_1; do
   echo "== $ns"
   ros2 topic echo ${ns}/fmu/out/vehicle_status --once --field system_id

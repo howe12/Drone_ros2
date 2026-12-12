@@ -58,7 +58,7 @@
 ### 1.1 看有哪些场景
 
 ```bash
-python3 tools/grade.py --list
+bash scripts/grade.sh --list
 ```
 
 输出的是场景 id 列表，比如 `ctrl.takeoff_hover_land`、`ctrl.waypoint_square`、`vision.yolo_detect`……
@@ -83,7 +83,7 @@ python3 tools/grade.py --list
 ### 1.2 快速自测（`--runs 1`）
 
 ```bash
-python3 tools/grade.py --scenario ctrl.takeoff_hover_land --runs 1
+bash scripts/grade.sh --scenario ctrl.takeoff_hover_land --runs 1
 ```
 
 跑一次，看指标。**适合开发阶段快速验证**，但不适合作为最终结论（见 2.2）。
@@ -91,7 +91,7 @@ python3 tools/grade.py --scenario ctrl.takeoff_hover_land --runs 1
 ### 1.3 正式判分（`--runs 3` + 报告）
 
 ```bash
-python3 tools/grade.py --scenario ctrl.waypoint_square --runs 3 \
+bash scripts/grade.sh --scenario ctrl.waypoint_square --runs 3 \
     --json out.json --md out.md
 ```
 
@@ -743,9 +743,9 @@ N 次通过率    → 让"成功"可复现
 
 | 用途 | 命令 |
 |---|---|
-| 列出场景 | `python3 tools/grade.py --list` |
-| 快速自测 | `python3 tools/grade.py --scenario <id> --runs 1` |
-| 正式判分 | `python3 tools/grade.py --scenario <id> --runs 3 --json out.json --md out.md` |
+| 列出场景 | `bash scripts/grade.sh --list` |
+| 快速自测 | `bash scripts/grade.sh --scenario <id> --runs 1` |
+| 正式判分 | `bash scripts/grade.sh --scenario <id> --runs 3 --json out.json --md out.md` |
 
 ### 场景字段
 
@@ -945,7 +945,7 @@ from tools.grade import probe_my_scenario
 **更实际的做法**：先跑一次判分，把 JSON 报告打开，看指标值是否合理。
 
 ```bash
-python3 tools/grade.py --scenario ctrl.my_new_scenario --runs 1 --json /tmp/out.json
+bash scripts/grade.sh --scenario ctrl.my_new_scenario --runs 1 --json /tmp/out.json
 cat /tmp/out.json | python3 -m json.tool | head -30
 ```
 

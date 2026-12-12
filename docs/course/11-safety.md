@@ -98,7 +98,7 @@ ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_0 mission:=square
 ### 1.4 判分
 
 ```bash
-python3 tools/grade.py --scenario safety.geofence --runs 3
+bash scripts/grade.sh --scenario safety.geofence --runs 3
 ```
 
 | 指标 | 阈值 | 怎么取数 |

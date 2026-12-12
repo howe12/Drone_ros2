@@ -71,7 +71,7 @@ ros2 launch drone_sim waypoint_mission.launch.py prefix:=/x500_0 mission:=square
 ### 1.3 用判分确认
 
 ```bash
-python3 tools/grade.py --scenario ctrl.waypoint_square --runs 3
+bash scripts/grade.sh --scenario ctrl.waypoint_square --runs 3
 ```
 
 | 指标 | 阈值 | 怎么取数 |
@@ -602,7 +602,7 @@ if dist < self.tol:      # tol = arrive_tol = 0.35
 **第四步：跑三次，再改 status**
 
 ```bash
-python3 tools/grade.py --scenario ctrl.triangle_mission --runs 3
+bash scripts/grade.sh --scenario ctrl.triangle_mission --runs 3
 ```
 
 三次都过 → 改成 `verified`；有失败 → 保留 `unverified` 并写清原因。

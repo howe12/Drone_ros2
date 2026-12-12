@@ -475,7 +475,7 @@ how: |
 
 **背景**：第 12 章双机编队时，2 号机不解锁。
 
-**原因**：MAVLink 命令按 `MAV_SYS_ID` 路由。第 N 架飞机的 SYS_ID 是 N+1，命令里的 `target_system` 写错（例如都写 1），命令会被 1 号机吃掉，2 号机收不到。
+**原因**：MAVLink 命令按 `MAV_SYS_ID` 路由。第 N 架飞机的 MAV_SYS_ID 是 N+1，命令里的 `target_system` 写错（例如都写 1），命令会被 1 号机吃掉，2 号机收不到。
 
 **对策**：`PX4Interface` 构造时传入正确的 `target_system`；第 12 章详述。
 

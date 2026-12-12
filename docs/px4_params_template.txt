@@ -11,6 +11,6 @@ MPC_Z_VEL_MAX_UP 3.0
 MPC_Z_VEL_MAX_DN 1.5
 MPC_XY_P         0.95
 MPC_ACC_HOR      5.0
-EKF2_HGT_MODE    0      # 0=气压 1=GPS 3=视觉
+EKF2_HGT_REF    0      # 0=气压 1=GPS 2=测距 3=视觉（默认 1）
 EKF2_GPS_CHECK   21
 EKF2_EV_CTRL     15     # 外部视觉融合 (0=禁用)

@@ -130,7 +130,7 @@ md5sum /tmp/f5.png /tmp/f105.png     # 两个哈希相同 = 画面没动，重�
 ### 1.4 判分
 
 ```bash
-python3 tools/grade.py --scenario vision.yolo_detect --runs 1
+bash scripts/grade.sh --scenario vision.yolo_detect --runs 1
 ```
 
 | 指标 | 阈值 | 怎么取数 |

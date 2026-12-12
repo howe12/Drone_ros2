@@ -94,7 +94,7 @@ COM_DISARM_PRFLT 10     # 未解锁自动上锁 s
 MPC_XY_VEL_MAX   8.0    # 最大水平速度 m/s
 MPC_Z_VEL_MAX_UP 3.0
 MPC_Z_VEL_MAX_DN 1.5
-EKF2_HGT_MODE    0      # 0=气压 1=GPS 3=视觉
+EKF2_HGT_REF    0      # 0=气压 1=GPS 2=测距 3=视觉（默认 1）
 EKF2_GPS_CHECK   21
 ```
 
@@ -458,7 +458,7 @@ PX4 的 ulog 与仿真日志格式不同，但都能导出"时间-位置-速度"
 - [ ] 水平校准（气泡水平仪）
 - [ ] 内参标定（若用相机）
 - [ ] 外参标定（相机-IMU-机体）
-- [ ] 确认 `EKF2_HGT_MODE` 与实际高度源一致
+- [ ] 确认 `EKF2_HGT_REF` 与实际高度源一致
 
 ### 5.4 软件与参数
 
@@ -759,7 +759,7 @@ EKF2_EV_CTRL     15     # 外部视觉融合 (0=禁用)
 | `MPC_XY_VEL_MAX` | 8.0 | 最大水平速度（m/s） |
 | `MPC_Z_VEL_MAX_UP` | 3.0 | 最大上升速度 |
 | `MPC_Z_VEL_MAX_DN` | 1.5 | 最大下降速度 |
-| `EKF2_HGT_MODE` | 0 | 高度源：气压 |
+| `EKF2_HGT_REF` | 1（默认） | 高度源：0 气压 / 1 GPS / 2 测距 / 3 视觉 |
 | `EKF2_GPS_CHECK` | 21 | GPS 检查位掩码 |
 | `MPC_XY_P` | 0.95 | 水平位置环 P 增益 |
 | `MPC_ACC_HOR` | 5.0 | 水平加速度上限（m/s²） |
@@ -796,7 +796,7 @@ EKF2_EV_CTRL     15     # 外部视觉融合 (0=禁用)
 10 MPC_Z_VEL_MAX_DN 1.5
 11 MPC_XY_P         0.95
 12 MPC_ACC_HOR      5.0
-13 EKF2_HGT_MODE    0      # 0=气压 1=GPS 3=视觉
+13 EKF2_HGT_REF    0      # 0=气压 1=GPS 2=测距 3=视觉（默认 1）
 14 EKF2_GPS_CHECK   21
 15 EKF2_EV_CTRL     15     # 外部视觉融合 (0=禁用)
 ```
@@ -817,7 +817,7 @@ EKF2_EV_CTRL     15     # 外部视觉融合 (0=禁用)
 | 10 | `MPC_Z_VEL_MAX_DN` | 最大下降速度 | **比上升小是故意的**（防撞地） |
 | 11 | `MPC_XY_P` | 水平位置环增益 | 上机先减半（第 3.1 节） |
 | 12 | `MPC_ACC_HOR` | 水平加速度上限 | 电机响应跟不上就减小 |
-| 13 | `EKF2_HGT_MODE` | 高度源 | 0=气压 / 1=GPS / 3=视觉 |
+| 13 | `EKF2_HGT_REF` | 高度源 | 0=气压 / 1=GPS / 2=测距 / 3=视觉；**默认 1，实机室内要改成 3 或 2** |
 | 14 | `EKF2_GPS_CHECK` | GPS 质量检查掩码 | 21 是一组常用位组合 |
 | 15 | `EKF2_EV_CTRL` | 外部视觉融合 | 15 = 四项全开（第 6.4 节） |
 

@@ -152,7 +152,7 @@ ros2 launch drone_sim point_lio.launch.py
 ### 1.6 判分
 
 ```bash
-python3 tools/grade.py --scenario slam.lio_odometry --runs 3
+bash scripts/grade.sh --scenario slam.lio_odometry --runs 3
 ```
 
 | 指标 | 阈值 | 怎么取数 |

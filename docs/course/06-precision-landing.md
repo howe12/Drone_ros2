@@ -111,7 +111,7 @@ ros2 run drone_sim aruco_precision_landing --ros-args -p camera_ns:=/x500_mono_c
 ### 1.3 判分
 
 ```bash
-python3 tools/grade.py --scenario vision.aruco_precision_landing --runs 3
+bash scripts/grade.sh --scenario vision.aruco_precision_landing --runs 3
 ```
 
 | 指标 | 阈值 | 怎么取数 |

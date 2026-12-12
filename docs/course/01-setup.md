@@ -134,7 +134,7 @@ ros2 run drone_sim offboard_demo --ros-args -p px4_ns:=/x500_0 -p circle_duratio
 "看起来飞起来了"不算数。课程只认指标：
 
 ```bash
-python3 tools/grade.py --scenario ctrl.takeoff_hover_land --runs 1 --json out.json --md out.md
+bash scripts/grade.sh --scenario ctrl.takeoff_hover_land --runs 1 --json out.json --md out.md
 ```
 
 <!-- SCREENSHOT_PLACEHOLDER
@@ -143,7 +143,7 @@ caption: 图 1.2　判分不问"看起来飞了没有"，只问三个数字。
 when: 运行 grade.py 之后
 what: 截取终端输出或 out.md 内容，需能看到三项指标（起飞高度误差、全程耗时、结束状态）与 3/3 PASS
 how: |
-  python3 tools/grade.py --scenario ctrl.takeoff_hover_land --runs 1 --md /tmp/out.md
+  bash scripts/grade.sh --scenario ctrl.takeoff_hover_land --runs 1 --md /tmp/out.md
   截终端输出，或 cat /tmp/out.md 后截图
 -->
 ![图 1.2 判分报告](../images/PLACEHOLDER-shot-ch01-grade-report.png)
@@ -820,8 +820,8 @@ ros2 run tf2_ros tf2_echo map base_link
 ### 判分
 
 ```bash
-python3 tools/grade.py --list
-python3 tools/grade.py --scenario <id> --runs 3 --json out.json --md out.md
+bash scripts/grade.sh --list
+bash scripts/grade.sh --scenario <id> --runs 3 --json out.json --md out.md
 ```
 
 ### 排障（本课程常用）

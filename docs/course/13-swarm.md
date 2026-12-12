@@ -47,7 +47,7 @@
 
 ## 前置知识
 
-需要会第 12 章的多机机制（五重隔离、SYS_ID 路由）、第 9 章的势场思想。不要求多智能体理论。
+需要会第 12 章的多机机制（五重隔离、MAV_SYS_ID 路由）、第 9 章的势场思想。不要求多智能体理论。
 
 **先看现象，再理解。** 第 1 节先跑起来，然后**先看判分给什么结果、再看日志说了什么**——两者的矛盾就是本章的主题。
 
@@ -556,7 +556,7 @@ PX4 → 电机
 | 三机挤在一起 | 没做高度分层 | 看三机目标 z |
 | 判分说 PASS 但看着不对 | 指标被污染 | 交叉核对每机 `goal_dist` |
 | 飞机抖动 | 斥力增益过大 | 调小 `k_rep` 或加限幅 |
-| 有一架没起飞 | `target_system` 错（第 12 章） | 查 SYS_ID |
+| 有一架没起飞 | `target_system` 错（第 12 章） | 查 MAV_SYS_ID |
 | 邻居数据收不到 | `neighbors` 参数没配对 | 看各机订阅的邻居列表 |
 | 全部超时 | 引力太小 / 目标太远 | 看 `max_speed` 与 `timeout` |
 
@@ -799,7 +799,7 @@ ros2 topic echo /x500_0/pose --once
 ros2 topic hz /x500_0/pose
 
 # 判分
-python3 tools/grade.py --scenario swarm.cross_3uav --runs 3
+bash scripts/grade.sh --scenario swarm.cross_3uav --runs 3
 ```
 
 **注意**：`swarm_cross.launch.py` 已经把三机的目标与邻居列表都配好了，**不用手动传参**。想看它怎么配的，读 launch 文件。

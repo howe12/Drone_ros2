@@ -59,7 +59,7 @@ CBRK_FLIGHTTERM = 0        # 终止开关可用
 ## 3. PX4 参数整定流程（迁移实机时）
 
 1. **传感器标定**：加速度计（六面）、磁罗盘（远离干扰）、水平校准
-2. **EKF2**：`EKF2_GPS_CHECK`、`EKF2_HGT_MODE`（GPS/气压/视觉）、`EKF2_EV_CTRL`（外部视觉）
+2. **EKF2**：`EKF2_GPS_CHECK`、`EKF2_HGT_REF`（气压/GPS/测距/视觉，默认 GPS）、`EKF2_EV_CTRL`（外部视觉）
 3. **控制参数**：`MPC_XY_VEL_MAX`、`MPC_Z_VEL_MAX_UP/DN`、`MPC_XY_P`、`MPC_ACC_HOR`
 4. **地理围栏**：见上表
 5. **失效保护**：`COM_RC_LOSS_T`、`NAV_RCL_ACT`、`COM_LOW_BAT_ACT`

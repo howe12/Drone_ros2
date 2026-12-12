@@ -101,7 +101,7 @@ ros2 run drone_sim vtol_demo --ros-args -p px4_ns:=/standard_vtol_0
 | 结束状态 | disarmed | disarmed | ✅ PASS |
 
 ```bash
-python3 tools/grade.py --scenario vtol.transition --runs 1
+bash scripts/grade.sh --scenario vtol.transition --runs 1
 ```
 
 **这就是本章的关键**：状态机每一步都"成功"（TAKEOFF 成功、过渡命令发出、FW 段走完、降落成功），但**核心指标（空速）没达标**。
